@@ -39,6 +39,7 @@ archives:
       - README.en.md
       - LICENSE
       - docs/FORMATS.md
+      - docs/IPRANGES.md
       - examples/crawlog.yaml
 
 checksum:

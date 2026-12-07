@@ -1,0 +1,14 @@
+{
+  "updated_at": "2026-12-07T07:48:19Z",
+  "sources": [
+    "https://www.kimi.ai/policies/kimibot.json",
+    "https://www.kimi.ai/policies/kimi-searchbot.json",
+    "https://www.kimi.ai/policies/kimi-user.json"
+  ],
+  "prefixes": [
+    "47.79.225.241/32",
+    "47.79.230.254/32",
+    "47.79.253.42/32",
+    "47.79.253.91/32"
+  ]
+}

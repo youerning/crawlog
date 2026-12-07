@@ -164,7 +164,8 @@ crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune] [
 crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
 crawlog prune  -config crawlog.yaml
 crawlog reclassify -config crawlog.yaml
-crawlog rules  update -config crawlog.yaml
+crawlog rules  update -config crawlog.yaml [-out dir]
+crawlog rules  status -config crawlog.yaml
 crawlog version
 ```
 
@@ -208,9 +209,24 @@ verify:
 
 ## 规则与验证
 
-规则在 [`internal/classify/rules.yaml`](internal/classify/rules.yaml)，编译进二进制；可用 `extra_rules` 加载本地覆盖。`crawlog rules update` 会下载 OpenAI / Anthropic / Perplexity / Kimi 的官方 IP 清单到 `<data_dir>/ipranges/`，之后离线验证；`verify.rdns: true` 会额外做 rDNS。
+规则在 [`internal/classify/rules.yaml`](internal/classify/rules.yaml)，编译进二进制；可用 `extra_rules` 加载本地覆盖。
 
-刷新快照后，用 `--update` 重读日志，旧事件才能重新验证：
+OpenAI / Anthropic / Perplexity / Kimi 的 IP 快照会**内置在二进制中**，离线/Docker 环境开箱即可把已知爬虫标为 `verified`。`<data_dir>/ipranges/` 存在时优先使用本地快照，因此 `crawlog rules update` 仍然可以覆盖内置数据；`verify.rdns: true` 会额外做 rDNS。
+
+查看内置/本地快照日期与前缀数量：
+
+```bash
+crawlog rules status -config crawlog.yaml
+```
+
+刷新本地快照，或把最新快照写回仓库内置数据：
+
+```bash
+crawlog rules update -config crawlog.yaml
+make update-ipranges
+```
+
+来源 URL、快照日期、刷新方式和归属说明见 [`docs/IPRANGES.md`](docs/IPRANGES.md)。刷新后，用 `--update` 重读日志，旧事件才能重新验证：
 
 ```bash
 crawlog rules update -config crawlog.yaml

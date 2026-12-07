@@ -2,6 +2,7 @@ package verify
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +17,9 @@ import (
 
 	"github.com/youerning/crawlog/internal/model"
 )
+
+//go:embed ipranges/*.json
+var embeddedIPRanges embed.FS
 
 // Verifier upgrades a claimed crawler identity to verified using either a
 // local snapshot of published IP ranges or reverse DNS.
@@ -72,19 +76,31 @@ func (v *Verifier) snapshot(key string) []*net.IPNet {
 		return v.cache[key]
 	}
 	v.loaded[key] = true
-	path := filepath.Join(v.dir, key+".json")
+	nets := snapshotNetsFromFile(filepath.Join(v.dir, key+".json"))
+	if len(nets) == 0 {
+		if data, err := embeddedIPRanges.ReadFile("ipranges/" + key + ".json"); err == nil {
+			nets = netsFromPrefixes(ExtractCIDRs(data))
+		}
+	}
+	v.cache[key] = nets
+	return nets
+}
+
+func snapshotNetsFromFile(path string) []*net.IPNet {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}
-	prefixes := ExtractCIDRs(data)
+	return netsFromPrefixes(ExtractCIDRs(data))
+}
+
+func netsFromPrefixes(prefixes []string) []*net.IPNet {
 	nets := make([]*net.IPNet, 0, len(prefixes))
 	for _, p := range prefixes {
 		if _, n, err := net.ParseCIDR(p); err == nil {
 			nets = append(nets, n)
 		}
 	}
-	v.cache[key] = nets
 	return nets
 }
 
@@ -154,13 +170,60 @@ var sources = map[string][]string{
 	"openai-searchbot":    {"https://openai.com/searchbot.json"},
 	"openai-chatgpt-user": {"https://openai.com/chatgpt-user.json"},
 	"anthropic":           {"https://claude.com/crawling/bots.json"},
-	"perplexity-bot":      {"https://perplexity.ai/perplexitybot.json"},
-	"perplexity-user":     {"https://perplexity.ai/perplexity-user.json"},
+	"perplexity-bot":      {"https://www.perplexity.ai/perplexitybot.json"},
+	"perplexity-user":     {"https://www.perplexity.ai/perplexity-user.json"},
 	"kimi": {
 		"https://www.kimi.ai/policies/kimibot.json",
 		"https://www.kimi.ai/policies/kimi-searchbot.json",
 		"https://www.kimi.ai/policies/kimi-user.json",
 	},
+}
+
+// SnapshotStatus describes the embedded and local snapshot for one provider.
+type SnapshotStatus struct {
+	Key               string
+	EmbeddedUpdatedAt string
+	EmbeddedCount     int
+	LocalUpdatedAt    string
+	LocalCount        int
+	Sources           []string
+}
+
+// ProviderKeys returns the known snapshot keys in stable order.
+func ProviderKeys() []string {
+	keys := make([]string, 0, len(sources))
+	for k := range sources {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// Status reports the embedded snapshot and the optional local override.
+func Status(dir string) []SnapshotStatus {
+	keys := ProviderKeys()
+	out := make([]SnapshotStatus, 0, len(keys))
+	for _, key := range keys {
+		st := SnapshotStatus{Key: key, Sources: append([]string(nil), sources[key]...)}
+		if data, err := embeddedIPRanges.ReadFile("ipranges/" + key + ".json"); err == nil {
+			st.EmbeddedUpdatedAt, st.EmbeddedCount = snapshotMeta(data)
+		}
+		if dir != "" {
+			if data, err := os.ReadFile(filepath.Join(dir, key+".json")); err == nil {
+				st.LocalUpdatedAt, st.LocalCount = snapshotMeta(data)
+			}
+		}
+		out = append(out, st)
+	}
+	return out
+}
+
+func snapshotMeta(data []byte) (string, int) {
+	var meta struct {
+		UpdatedAt string `json:"updated_at"`
+	}
+	_ = json.Unmarshal(data, &meta)
+	return meta.UpdatedAt, len(ExtractCIDRs(data))
 }
 
 // Update fetches official IP-range documents and writes snapshots to dir.
@@ -209,6 +272,7 @@ func Update(dir string, out func(format string, args ...any)) error {
 		sort.Strings(prefixes)
 		payload, _ := json.MarshalIndent(map[string]any{
 			"updated_at": time.Now().UTC().Format(time.RFC3339),
+			"sources":    sources[key],
 			"prefixes":   prefixes,
 		}, "", "  ")
 		path := filepath.Join(dir, key+".json")

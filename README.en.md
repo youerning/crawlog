@@ -168,7 +168,8 @@ crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune] [
 crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
 crawlog prune  -config crawlog.yaml
 crawlog reclassify -config crawlog.yaml
-crawlog rules  update -config crawlog.yaml
+crawlog rules  update -config crawlog.yaml [-out dir]
+crawlog rules  status -config crawlog.yaml
 crawlog version
 ```
 
@@ -230,9 +231,22 @@ extra_rules:
   - ./rules.local.yaml
 ```
 
-`crawlog rules update` downloads the official IP-range documents published by OpenAI, Anthropic, Perplexity, and Kimi into `<data_dir>/ipranges/`. Verification is offline after that; `verify.rdns: true` additionally performs reverse-DNS checks during import (network access).
+OpenAI / Anthropic / Perplexity / Kimi IP snapshots are **embedded in the binary**, so offline and Docker installs can mark known crawlers as `verified` out of the box. A local `<data_dir>/ipranges/` snapshot takes precedence, so `crawlog rules update` can still override the embedded data; `verify.rdns: true` additionally performs reverse-DNS checks during import (network access).
 
-After refreshing snapshots, re-read the logs so existing events can be re-verified:
+Inspect embedded and local snapshot dates and prefix counts:
+
+```bash
+crawlog rules status -config crawlog.yaml
+```
+
+Refresh the local snapshot, or write the latest data back to the repository:
+
+```bash
+crawlog rules update -config crawlog.yaml
+make update-ipranges
+```
+
+See [`docs/IPRANGES.md`](docs/IPRANGES.md) for source URLs, snapshot dates, refresh instructions, and attribution. After refreshing snapshots, re-read the logs so existing events can be re-verified:
 
 ```bash
 crawlog rules update -config crawlog.yaml

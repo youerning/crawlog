@@ -1,7 +1,7 @@
 BIN ?= crawlog
 CONFIG ?= examples/crawlog.yaml
 
-.PHONY: build build-go web test fmt vet clean run scan dev-web
+.PHONY: build build-go web test fmt vet clean run scan dev-web update-ipranges
 
 build: web build-go
 
@@ -32,3 +32,6 @@ scan: build-go
 
 dev-web:
 	cd web && pnpm dev
+
+update-ipranges:
+	go run ./cmd/crawlog rules update -config examples/crawlog.yaml -out internal/verify/ipranges

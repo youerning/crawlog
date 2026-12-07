@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/youerning/crawlog/internal/classify"
@@ -59,7 +60,8 @@ Usage:
   crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
   crawlog prune  -config crawlog.yaml
   crawlog reclassify -config crawlog.yaml
-  crawlog rules  update -config crawlog.yaml
+  crawlog rules  update -config crawlog.yaml [-out dir]
+  crawlog rules  status -config crawlog.yaml
   crawlog version
 
 Inputs may be files, globs, or "-" for stdin.
@@ -366,23 +368,78 @@ func cmdReclassify(args []string) {
 }
 
 func cmdRules(args []string) {
-	if len(args) == 0 || args[0] != "update" {
-		fmt.Fprintln(os.Stderr, "usage: crawlog rules update -config crawlog.yaml")
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: crawlog rules update|status -config crawlog.yaml")
 		os.Exit(2)
 	}
+	switch args[0] {
+	case "update":
+		cmdRulesUpdate(args[1:])
+	case "status":
+		cmdRulesStatus(args[1:])
+	default:
+		fmt.Fprintln(os.Stderr, "usage: crawlog rules update|status -config crawlog.yaml")
+		os.Exit(2)
+	}
+}
+
+func cmdRulesUpdate(args []string) {
 	fs := flag.NewFlagSet("rules update", flag.ExitOnError)
 	cfgPath := fs.String("config", "crawlog.yaml", "config file")
-	fs.Parse(args[1:])
+	outDir := fs.String("out", "", "output directory (default <data_dir>/ipranges)")
+	fs.Parse(args)
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("fetching IP range snapshots into %s\n", cfg.Verify.SnapshotDir)
-	if err := verify.Update(cfg.Verify.SnapshotDir, func(format string, a ...any) {
+	dir := *outDir
+	if dir == "" {
+		dir = cfg.Verify.SnapshotDir
+	}
+	fmt.Printf("fetching IP range snapshots into %s\n", dir)
+	if err := verify.Update(dir, func(format string, a ...any) {
 		fmt.Printf(format, a...)
 	}); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("done. run 'crawlog import -input ... --update' to re-verify existing events;")
 	fmt.Println("use 'crawlog reclassify' to apply rule changes to stored events.")
+}
+
+func cmdRulesStatus(args []string) {
+	fs := flag.NewFlagSet("rules status", flag.ExitOnError)
+	cfgPath := fs.String("config", "crawlog.yaml", "config file")
+	fs.Parse(args)
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "PROVIDER\tEMBEDDED\tLOCAL\tPREFIXES")
+	for _, st := range verify.Status(cfg.Verify.SnapshotDir) {
+		effective := st.EmbeddedCount
+		if st.LocalCount > 0 {
+			effective = st.LocalCount
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%d\n", st.Key,
+			snapshotCell(st.EmbeddedUpdatedAt, st.EmbeddedCount),
+			snapshotCell(st.LocalUpdatedAt, st.LocalCount), effective)
+	}
+	w.Flush()
+	fmt.Printf("\nlocal snapshots: %s\n", cfg.Verify.SnapshotDir)
+	fmt.Println("embedded snapshots are used only when the local file is missing or has no valid prefixes.")
+}
+
+func snapshotCell(updatedAt string, count int) string {
+	if count == 0 {
+		return "—"
+	}
+	if updatedAt == "" {
+		return fmt.Sprintf("? (%d)", count)
+	}
+	t, err := time.Parse(time.RFC3339, updatedAt)
+	if err != nil {
+		return fmt.Sprintf("%s (%d)", updatedAt, count)
+	}
+	return fmt.Sprintf("%s (%d)", t.UTC().Format("2006-01-02 15:04"), count)
 }
