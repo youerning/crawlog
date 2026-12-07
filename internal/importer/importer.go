@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/crawlog/crawlog/internal/logparse"
-	"github.com/crawlog/crawlog/internal/model"
-	"github.com/crawlog/crawlog/internal/pipeline"
-	"github.com/crawlog/crawlog/internal/store"
+	"github.com/youerning/crawlog/internal/logparse"
+	"github.com/youerning/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/pipeline"
+	"github.com/youerning/crawlog/internal/store"
 )
 
 type Stats struct {

@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 	_ "modernc.org/sqlite"
 )
 

@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 	"gopkg.in/yaml.v3"
 )
 

@@ -1,4 +1,4 @@
-module github.com/crawlog/crawlog
+module github.com/youerning/crawlog
 
 go 1.26.0
 

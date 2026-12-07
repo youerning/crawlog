@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/crawlog/crawlog/internal/store"
-	"github.com/crawlog/crawlog/web"
+	"github.com/youerning/crawlog/internal/store"
+	"github.com/youerning/crawlog/web"
 )
 
 // Render writes a self-contained HTML report. The SPA reads

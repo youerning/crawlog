@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 )
 
 // parseSquid handles the native Squid access.log layout:

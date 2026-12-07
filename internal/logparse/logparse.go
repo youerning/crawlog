@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 )
 
 // ErrSkip is returned for comment/header lines that carry no request.

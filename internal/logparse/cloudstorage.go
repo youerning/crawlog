@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 )
 
 // parseCloudStorage handles Google Cloud Storage access logs in CSV form. The

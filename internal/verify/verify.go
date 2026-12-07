@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 )
 
 // Verifier upgrades a claimed crawler identity to verified using either a
@@ -182,7 +182,7 @@ func Update(dir string, out func(format string, args ...any)) error {
 				out("  %-18s %v\n", key, err)
 				continue
 			}
-			req.Header.Set("User-Agent", "crawlog/0.1 (+https://github.com/crawlog/crawlog)")
+			req.Header.Set("User-Agent", "crawlog/0.1 (+https://github.com/youerning/crawlog)")
 			resp, err := client.Do(req)
 			if err != nil {
 				out("  %-18s fetch %s: %v\n", key, u, err)

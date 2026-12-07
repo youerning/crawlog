@@ -9,19 +9,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/classify"
-	"github.com/crawlog/crawlog/internal/config"
-	"github.com/crawlog/crawlog/internal/importer"
-	"github.com/crawlog/crawlog/internal/logparse"
-	"github.com/crawlog/crawlog/internal/pipeline"
-	"github.com/crawlog/crawlog/internal/reclassify"
-	"github.com/crawlog/crawlog/internal/report"
-	"github.com/crawlog/crawlog/internal/server"
-	"github.com/crawlog/crawlog/internal/store"
-	"github.com/crawlog/crawlog/internal/verify"
+	"github.com/youerning/crawlog/internal/classify"
+	"github.com/youerning/crawlog/internal/config"
+	"github.com/youerning/crawlog/internal/importer"
+	"github.com/youerning/crawlog/internal/logparse"
+	"github.com/youerning/crawlog/internal/pipeline"
+	"github.com/youerning/crawlog/internal/reclassify"
+	"github.com/youerning/crawlog/internal/report"
+	"github.com/youerning/crawlog/internal/server"
+	"github.com/youerning/crawlog/internal/store"
+	"github.com/youerning/crawlog/internal/verify"
 )
 
-var version = "0.1.0-dev"
+var version = "0.1.0"
 
 func main() {
 	log.SetFlags(log.LstdFlags)

@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/crawlog/crawlog/internal/classify"
-	"github.com/crawlog/crawlog/internal/model"
-	"github.com/crawlog/crawlog/internal/store"
+	"github.com/youerning/crawlog/internal/classify"
+	"github.com/youerning/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/store"
 )
 
 // Run re-applies the ruleset to stored events. It preserves an existing

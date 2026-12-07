@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/crawlog/crawlog/internal/config"
-	"github.com/crawlog/crawlog/internal/store"
-	"github.com/crawlog/crawlog/web"
+	"github.com/youerning/crawlog/internal/config"
+	"github.com/youerning/crawlog/internal/store"
+	"github.com/youerning/crawlog/web"
 )
 
 type Server struct {

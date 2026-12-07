@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 )
 
 func parseAWSAlb(s string) (*model.RawHit, error) {

@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/classify"
-	"github.com/crawlog/crawlog/internal/config"
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/classify"
+	"github.com/youerning/crawlog/internal/config"
+	"github.com/youerning/crawlog/internal/model"
 )
 
 func TestBuildPrivacyAndPageview(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 )
 
 type customParser struct {

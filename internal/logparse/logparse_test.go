@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/crawlog/crawlog/internal/model"
+	"github.com/youerning/crawlog/internal/model"
 )
 
 func parseOne(t *testing.T, opts Options, lines ...string) *model.RawHit {
