@@ -45,7 +45,7 @@ make build
 | `ai_crawler` | Training / indexing crawler | GPTBot, ClaudeBot, PerplexityBot, Bytespider, GoogleOther |
 | `ai_fetcher` | User-triggered fetch while answering | ChatGPT-User, OAI-SearchBot, Claude-User, Perplexity-User |
 | `ai_agent` | Tool-calling agent / MCP client | WorkBuddy, Cursor, Claude Desktop |
-| `ai_app` | AI app in-app browser | Doubao (verified), DeepSeek (evidence only) |
+| `ai_app` | AI app in-app browser | Doubao (UA + XBridge evidence), DeepSeek (evidence only) |
 | `other_inapp` | Other app browser / unattributed WebView | Douyin, WeChat, Unknown WebView |
 | `other_bot` | Search engines and other bots | Googlebot, Bingbot, Baiduspider |
 | `human` | Regular browser traffic | — |

@@ -86,7 +86,7 @@ const referrals = computed(() =>
             <strong>AI 抓取器</strong>是训练/索引抓取（GPTBot、ClaudeBot、Bytespider）；
             <strong>AI 用户触发</strong>是回答问题时实时取页（ChatGPT-User、OAI-SearchBot）；
             <strong>AI Agent</strong> 是工具调用/MCP 客户端（WorkBuddy）；
-            <strong>AI 应用</strong> 是应用内浏览器（豆包已验证）。
+            <strong>AI 应用</strong> 是应用内浏览器（豆包有 UA + XBridge 双证据）。
             DeepSeek 没有公开的稳定 UA 标识，只有出现证据时才归因，绝不猜。
             <div class="muted mt-16">
               噪音（Gatus、/healthz 等）默认从指标排除，只保留 7 天原始记录；页面访问已剔除静态资源与 API。

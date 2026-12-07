@@ -47,7 +47,7 @@ make build
 | `ai_crawler` | 训练 / 索引抓取 | GPTBot、ClaudeBot、PerplexityBot、Bytespider、GoogleOther |
 | `ai_fetcher` | 回答问题时实时取页 | ChatGPT-User、OAI-SearchBot、Claude-User、Perplexity-User |
 | `ai_agent` | 工具调用 / MCP 客户端 | WorkBuddy、Cursor、Claude Desktop |
-| `ai_app` | AI 应用内浏览器 | 豆包（已验证）、DeepSeek（仅在有证据时） |
+| `ai_app` | AI 应用内浏览器 | 豆包（UA + XBridge 双证据）、DeepSeek（仅在有证据时） |
 | `other_inapp` | 其他 App 浏览器 / 未归因 WebView | 抖音、微信、Unknown WebView |
 | `other_bot` | 搜索引擎与其他爬虫 | Googlebot、Bingbot、Baiduspider |
 | `human` | 普通浏览器 | — |
