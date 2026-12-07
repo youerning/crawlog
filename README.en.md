@@ -60,12 +60,23 @@ Confidence:
 - `verified` — matched a published IP list or a verified reverse-DNS suffix.
 - `first_party` — reserved for first-party signals (JS beacon, planned).
 
-## Supported inputs
+## Supported log formats
 
-- **Traefik JSON** access logs (the format used by the sample data in this repo).
-- **nginx combined / Apache combined** logs.
+The default `log_format: auto` supports:
 
-Traefik lines are detected by a leading `{`. Everything else is parsed as Combined Log Format. NUL-padded/corrupted rotated files are tolerated: the importer splits on both newline and NUL bytes and skips malformed fragments.
+- **Traefik JSON** (`TRAEFIK`)
+- **Apache / nginx Combined / Common**, including `VCOMBINED`, `VCOMMON`, `VCOMBINED_PORT`, `VCOMMON_PORT`
+- **IIS W3C Extended** (`#Fields:` driven, any column order)
+- **Caddy JSON**
+- **Traefik CLF**
+- **AWS CloudFront / CloudStorage / ELB / ALB / S3**
+- **Squid**
+- **Custom GoAccess `%` formats**
+- **gzip input**
+
+Auto-detection rules, samples, field mapping, date formats, and custom-format syntax are in [`docs/FORMATS.md`](docs/FORMATS.md).
+
+`-format` forces a format and accepts GoAccess names case-insensitively (`COMBINED`, `W3C`, `CADDY`, `AWSALB`, …). Any value containing `%` is compiled as a custom format. NUL-padded/corrupted rotated files are tolerated: the importer splits on both newline and NUL bytes and skips malformed fragments.
 
 ## Configuration
 
@@ -75,6 +86,13 @@ See [`examples/crawlog.yaml`](examples/crawlog.yaml) for the full file. The impo
 data_dir: ./data
 listen: 127.0.0.1:8080
 timezone: Asia/Shanghai
+
+# Log parsing: auto, or COMBINED / W3C / CADDY / AWSALB…
+log_format: auto
+log_timezone: UTC
+# date_format: '%d/%b/%Y'
+# time_format: '%H:%M:%S'
+# datetime_format: '%Y-%m-%dT%H:%M:%S%z'
 
 retention:
   raw_days: 90
@@ -101,8 +119,8 @@ Environment overrides for containers: `CRAWLOG_DATA_DIR`, `CRAWLOG_LISTEN`.
 ## CLI
 
 ```text
-crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html
-crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune]
+crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html [-format auto|COMBINED|W3C|CADDY|...]
+crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune] [-format ...]
 crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
 crawlog prune  -config crawlog.yaml
 crawlog reclassify -config crawlog.yaml
@@ -111,6 +129,14 @@ crawlog version
 ```
 
 Inputs may be files, globs, or `-` for stdin. `import` skips unchanged files by size + mtime; use `--force` to re-read. `--update` re-reads logs and upserts existing events, which is how a refreshed IP snapshot upgrades old events to `verified` (the raw log line still has the full address). `reclassify` re-applies rules to stored events without re-reading logs, but it cannot re-verify because the exact IP is already truncated.
+
+Custom format example:
+
+```bash
+crawlog import -config crawlog.yaml -input access.log \
+  -format '%h %^[%d:%t %^] "%r" %s %b "%R" "%u"' \
+  -date-format '%d/%b/%Y' -time-format '%H:%M:%S' -tz Asia/Shanghai
+```
 
 `scan` writes a **single-file HTML report** with all data embedded (`window.__CRAWLOG_DATA__`). No server, no network calls; open it locally or attach it to an issue.
 

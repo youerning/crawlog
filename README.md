@@ -56,12 +56,23 @@ make build
 
 置信度：`claimed`（仅 UA）→ `verified`（官方 IP 清单 / rDNS）→ `first_party`（自有信标，规划中）。
 
-## 支持的日志
+## 支持的日志格式
 
-- **Traefik JSON**（本仓库样本格式）。
-- **nginx combined / Apache combined**。
+默认 `log_format: auto`，支持：
 
-以 `{` 开头按 Traefik JSON 解析，其余按 Combined 解析。导入器按换行与 NUL 字节切分，能容忍被 NUL 填充/截断的轮转文件。
+- **Traefik JSON**（`TRAEFIK`）
+- **Apache / Nginx Combined / Common**，含 `VCOMBINED`、`VCOMMON`、`VCOMBINED_PORT`、`VCOMMON_PORT`
+- **IIS W3C Extended**（`#Fields:` 驱动，字段顺序可变）
+- **Caddy JSON**
+- **Traefik CLF**
+- **AWS CloudFront / CloudStorage / ELB / ALB / S3**
+- **Squid**
+- **自定义 GoAccess `%` 格式**
+- **gzip 输入**
+
+自动识别规则、样例、字段映射、日期格式和自定义格式语法见 [`docs/FORMATS.md`](docs/FORMATS.md)。
+
+`-format` 可强制指定格式，支持 GoAccess 名称（大小写不敏感）：`COMBINED`、`W3C`、`CADDY`、`AWSALB`…；任何包含 `%` 的值按自定义格式编译。导入器按换行与 NUL 字节切分，能容忍被 NUL 填充/截断的轮转文件。
 
 ## 配置
 
@@ -71,6 +82,13 @@ make build
 data_dir: ./data
 listen: 127.0.0.1:8080
 timezone: Asia/Shanghai
+
+# 日志解析：auto 自动识别；也可写 COMBINED / W3C / CADDY / AWSALB…
+log_format: auto
+log_timezone: UTC
+# date_format: '%d/%b/%Y'
+# time_format: '%H:%M:%S'
+# datetime_format: '%Y-%m-%dT%H:%M:%S%z'
 
 retention:
   raw_days: 90
@@ -97,8 +115,8 @@ noise:
 ## CLI
 
 ```text
-crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html
-crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune]
+crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html [-format auto|COMBINED|W3C|CADDY|...]
+crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune] [-format ...]
 crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
 crawlog prune  -config crawlog.yaml
 crawlog reclassify -config crawlog.yaml
@@ -107,6 +125,14 @@ crawlog version
 ```
 
 `-input` 支持文件、glob、`-`（stdin）。`--update` 会重新读取日志并 upsert 已存在的事件，用于在刷新 IP 快照后把旧事件升级为 `verified`（原始日志里仍有完整 IP）。`reclassify` 只对已存事件重跑规则，不能重新验证（IP 已截断）。
+
+自定义格式示例：
+
+```bash
+crawlog import -config crawlog.yaml -input access.log \
+  -format '%h %^[%d:%t %^] "%r" %s %b "%R" "%u"' \
+  -date-format '%d/%b/%Y' -time-format '%H:%M:%S' -tz Asia/Shanghai
+```
 
 ### 报告范围
 
