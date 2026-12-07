@@ -12,6 +12,7 @@ import (
 	"github.com/crawlog/crawlog/internal/classify"
 	"github.com/crawlog/crawlog/internal/config"
 	"github.com/crawlog/crawlog/internal/importer"
+	"github.com/crawlog/crawlog/internal/logparse"
 	"github.com/crawlog/crawlog/internal/pipeline"
 	"github.com/crawlog/crawlog/internal/reclassify"
 	"github.com/crawlog/crawlog/internal/report"
@@ -53,8 +54,8 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `crawlog %s — AI crawler & visitor analytics from access logs
 
 Usage:
-  crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html
-  crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune]
+  crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html [-format auto|COMBINED|W3C|CADDY|...]
+  crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune] [-format ...]
   crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
   crawlog prune  -config crawlog.yaml
   crawlog reclassify -config crawlog.yaml
@@ -110,12 +111,43 @@ func formatDBRange(min, max string, events int64, dbPath string) string {
 	return fmt.Sprintf("%s → %s · %d events · %s", min, max, events, dbPath)
 }
 
+func logOptions(cfg *config.Config, format, dateFormat, timeFormat, datetimeFormat, tz string) logparse.Options {
+	opts := logparse.Options{
+		Format:         cfg.LogFormat,
+		DateFormat:     cfg.DateFormat,
+		TimeFormat:     cfg.TimeFormat,
+		DatetimeFormat: cfg.DatetimeFormat,
+		Timezone:       cfg.LogTimezone,
+	}
+	if format != "" {
+		opts.Format = format
+	}
+	if dateFormat != "" {
+		opts.DateFormat = dateFormat
+	}
+	if timeFormat != "" {
+		opts.TimeFormat = timeFormat
+	}
+	if datetimeFormat != "" {
+		opts.DatetimeFormat = datetimeFormat
+	}
+	if tz != "" {
+		opts.Timezone = tz
+	}
+	return opts
+}
+
 func cmdImport(args []string) {
 	fs := flag.NewFlagSet("import", flag.ExitOnError)
 	cfgPath := fs.String("config", "crawlog.yaml", "config file")
 	var inputs multiFlag
 	fs.Var(&inputs, "input", "log file, glob, or - for stdin (repeatable)")
 	site := fs.String("site", "", "site name for formats without a Host field (nginx)")
+	format := fs.String("format", "", "log format: auto, COMBINED, W3C, CADDY, AWSALB, or a custom % format")
+	dateFormat := fs.String("date-format", "", "strftime date format for custom logs")
+	timeFormat := fs.String("time-format", "", "strftime time format for custom logs")
+	datetimeFormat := fs.String("datetime-format", "", "strftime datetime format for custom logs")
+	tz := fs.String("tz", "", "timezone of log timestamps (default UTC)")
 	force := fs.Bool("force", false, "re-import unchanged files")
 	update := fs.Bool("update", false, "update existing events (refresh classification/verification)")
 	prune := fs.Bool("prune", false, "apply retention after import")
@@ -140,7 +172,8 @@ func cmdImport(args []string) {
 		log.Fatal(err)
 	}
 	start := time.Now()
-	stats, err := importer.Run(st, en, paths, *site, *force, *update, *verbose)
+	opts := logOptions(cfg, *format, *dateFormat, *timeFormat, *datetimeFormat, *tz)
+	stats, err := importer.Run(st, en, paths, *site, opts, *force, *update, *verbose)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -192,6 +225,11 @@ func cmdScan(args []string) {
 	fs.Var(&inputs, "input", "log file, glob, or - for stdin (repeatable)")
 	out := fs.String("out", "report.html", "output HTML report")
 	site := fs.String("site", "", "site name for formats without a Host field")
+	format := fs.String("format", "", "log format: auto, COMBINED, W3C, CADDY, AWSALB, or a custom % format")
+	dateFormat := fs.String("date-format", "", "strftime date format for custom logs")
+	timeFormat := fs.String("time-format", "", "strftime time format for custom logs")
+	datetimeFormat := fs.String("datetime-format", "", "strftime datetime format for custom logs")
+	tz := fs.String("tz", "", "timezone of log timestamps (default UTC)")
 	days := fs.Int("days", 0, "days to include (0 = all)")
 	force := fs.Bool("force", false, "re-read unchanged files")
 	update := fs.Bool("update", false, "update existing events (refresh classification/verification)")
@@ -215,7 +253,8 @@ func cmdScan(args []string) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	stats, err := importer.Run(st, en, paths, *site, *force, *update, *verbose)
+	opts := logOptions(cfg, *format, *dateFormat, *timeFormat, *datetimeFormat, *tz)
+	stats, err := importer.Run(st, en, paths, *site, opts, *force, *update, *verbose)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -7,6 +7,15 @@ data_dir: ./data
 listen: 127.0.0.1:8080
 timezone: Asia/Shanghai
 
+# Log parsing. auto detects Traefik JSON, Caddy JSON, Combined/Common,
+# W3C/CloudFront headers, AWS ELB/ALB/S3, Squid, CloudStorage and Traefik CLF.
+# Set a GoAccess name to force one format, or use a custom % format string.
+log_format: auto
+log_timezone: UTC
+# date_format: '%d/%b/%Y'
+# time_format: '%H:%M:%S'
+# datetime_format: '%Y-%m-%dT%H:%M:%S%z'
+
 retention:
   raw_days: 90      # per-request events
   noise_days: 7     # health-check rows; daily noise counts are kept forever

@@ -13,16 +13,21 @@ import (
 
 // Config is the on-disk configuration for crawlog.
 type Config struct {
-	DataDir     string      `yaml:"data_dir"`
-	Listen      string      `yaml:"listen"`
-	Timezone    string      `yaml:"timezone"`
-	Retention   Retention   `yaml:"retention"`
-	Privacy     Privacy     `yaml:"privacy"`
-	Verify      Verify      `yaml:"verify"`
-	Sites       []Site      `yaml:"sites"`
-	SelfTraffic SelfTraffic `yaml:"self_traffic"`
-	Noise       Noise       `yaml:"noise"`
-	ExtraRules  []string    `yaml:"extra_rules"`
+	DataDir        string      `yaml:"data_dir"`
+	Listen         string      `yaml:"listen"`
+	Timezone       string      `yaml:"timezone"`
+	LogFormat      string      `yaml:"log_format"`
+	DateFormat     string      `yaml:"date_format"`
+	TimeFormat     string      `yaml:"time_format"`
+	DatetimeFormat string      `yaml:"datetime_format"`
+	LogTimezone    string      `yaml:"log_timezone"`
+	Retention      Retention   `yaml:"retention"`
+	Privacy        Privacy     `yaml:"privacy"`
+	Verify         Verify      `yaml:"verify"`
+	Sites          []Site      `yaml:"sites"`
+	SelfTraffic    SelfTraffic `yaml:"self_traffic"`
+	Noise          Noise       `yaml:"noise"`
+	ExtraRules     []string    `yaml:"extra_rules"`
 }
 
 type Retention struct {
@@ -63,9 +68,11 @@ type Noise struct {
 // Defaults returns a usable configuration without a config file.
 func Defaults() *Config {
 	return &Config{
-		DataDir:  "./data",
-		Listen:   "127.0.0.1:8080",
-		Timezone: "UTC",
+		DataDir:     "./data",
+		Listen:      "127.0.0.1:8080",
+		Timezone:    "UTC",
+		LogFormat:   "auto",
+		LogTimezone: "UTC",
 		Retention: Retention{
 			RawDays:   90,
 			NoiseDays: 7,
@@ -113,6 +120,12 @@ func (c *Config) ApplyDefaults() {
 	}
 	if c.Timezone == "" {
 		c.Timezone = "UTC"
+	}
+	if c.LogFormat == "" {
+		c.LogFormat = "auto"
+	}
+	if c.LogTimezone == "" {
+		c.LogTimezone = "UTC"
 	}
 	if c.Retention.RawDays <= 0 {
 		c.Retention.RawDays = 90
