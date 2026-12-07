@@ -14,11 +14,12 @@ import (
 )
 
 type Stats struct {
-	Files    int
-	Lines    int
-	BadLines int
-	Inserted int
-	Skipped  int
+	Files        int
+	SkippedFiles int
+	Lines        int
+	BadLines     int
+	Inserted     int
+	Skipped      int
 }
 
 // Expand turns globs into concrete paths. "-" means stdin.
@@ -73,6 +74,7 @@ func Run(st *store.Store, en *pipeline.Enricher, paths []string, siteOverride st
 			if state, ok, err := st.FileState(path); err == nil && ok &&
 				state.Size == info.Size() && state.MTime.Equal(info.ModTime()) {
 				f.Close()
+				total.SkippedFiles++
 				if verbose {
 					fmt.Printf("  skip %s (unchanged)\n", path)
 				}

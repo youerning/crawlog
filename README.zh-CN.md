@@ -36,7 +36,15 @@ make build
 # 打开 http://127.0.0.1:8080
 ```
 
-`scan` / `import` 是幂等的：事件去重键保证重复导入、文件重叠不会重复计数。
+`scan` 默认使用一次性临时数据库，因此报告只包含本次 `-input` 指定的文件。`import` 写入配置里的持久数据库，按去重键幂等，重复导入不会重复计数。
+
+如果想对已有数据库生成全量报告，显式传入 `-db`：
+
+```bash
+./crawlog scan -db data/crawlog.db -config examples/crawlog.yaml -out report.html
+```
+
+这种模式下报告覆盖数据库里的全部数据，未变化的输入文件可能被跳过；需要重读时加 `--force` 或 `--update`。
 
 ![crawlog dashboard](docs/screenshot.png)
 
@@ -97,7 +105,7 @@ noise:
 ## CLI
 
 ```text
-crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html
+crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html [-db path]
 crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune]
 crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
 crawlog prune  -config crawlog.yaml
@@ -105,6 +113,8 @@ crawlog reclassify -config crawlog.yaml
 crawlog rules  update -config crawlog.yaml
 crawlog version
 ```
+
+`scan` 生成**单文件 HTML 报告**，数据内嵌（`window.__CRAWLOG_DATA__`）。默认使用临时数据库，报告只覆盖本次输入；`-db path` 可改为复用持久数据库，此时报告覆盖该库全部数据。
 
 `-input` 支持文件、glob、`-`（stdin）。`--update` 会重新读取日志并 upsert 已存在的事件，用于在刷新 IP 快照后把旧事件升级为 `verified`（原始日志里仍有完整 IP）。`reclassify` 只对已存事件重跑规则，不能重新验证（IP 已截断）。
 
