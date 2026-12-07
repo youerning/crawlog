@@ -116,6 +116,8 @@ Inputs may be files, globs, or `-` for stdin. `import` skips unchanged files by 
 
 `-input` selects **what to import**, not **what the report covers**. `scan` and `serve` always report the whole database in `data_dir`. If every input is unchanged, `scan` skips them and prints the existing database range; the report is then identical apart from `generated_at`.
 
+A static `report.html` has a fixed scope and its site/range controls are intentionally disabled. Run `crawlog serve` for interactive filtering; if port 8080 is already in use, pass `-listen 127.0.0.1:18080`.
+
 To report a single file in isolation, give it a separate database:
 
 ```yaml

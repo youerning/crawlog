@@ -157,6 +157,7 @@ button { font: inherit; }
   border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55;
 }
 .banner strong { color: #4c1d95; }
+.static-hint { margin: 0 0 16px; }
 
 .empty { color: var(--muted); font-size: 12.5px; padding: 12px 0; }
 .error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px 14px; border-radius: 12px; }

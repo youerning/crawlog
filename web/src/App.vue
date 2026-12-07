@@ -54,16 +54,44 @@ onMounted(refresh)
           </div>
         </div>
         <div class="controls">
-          <select class="select" :disabled="state.staticMode" :value="state.site" @change="setSite(($event.target as HTMLSelectElement).value)">
+          <select
+            class="select"
+            :disabled="state.staticMode"
+            :title="state.staticMode ? '静态报告不支持切换站点；请使用 crawlog serve' : ''"
+            :value="state.site"
+            @change="setSite(($event.target as HTMLSelectElement).value)"
+          >
             <option value="">全部站点</option>
             <option v-for="s in sites" :key="s" :value="s">{{ s }}</option>
           </select>
           <div class="seg">
-            <button v-for="d in [7, 30, 90]" :key="d" :disabled="state.staticMode" :class="{ active: state.days === d }" @click="setDays(d)">
+            <button
+              v-for="d in [7, 30, 90]"
+              :key="d"
+              :disabled="state.staticMode"
+              :title="state.staticMode ? '静态报告不支持切换时间范围；请使用 crawlog serve' : ''"
+              :class="{ active: state.days === d }"
+              @click="setDays(d)"
+            >
               {{ d }} 天
             </button>
-            <button :disabled="state.staticMode" :class="{ active: state.days === 0 }" @click="setDays(0)">全部</button>
+            <button
+              :disabled="state.staticMode"
+              :title="state.staticMode ? '静态报告不支持切换时间范围；请使用 crawlog serve' : ''"
+              :class="{ active: state.days === 0 }"
+              @click="setDays(0)"
+            >
+              全部
+            </button>
           </div>
+        </div>
+      </div>
+
+      <div v-if="state.staticMode" class="banner static-hint">
+        <div>
+          <strong>静态报告</strong>：数据范围固定为生成时的快照（当前为全部站点、全部时间）。
+          站点/时间选择器不可用；需要交互筛选请运行
+          <span class="mono">crawlog serve -config crawlog.yaml</span> 并打开对应地址。
         </div>
       </div>
 
