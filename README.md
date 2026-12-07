@@ -1,73 +1,71 @@
 # crawlog
 
-**AI crawler & visitor analytics from access logs.**
+**从访问日志里看清 AI 爬虫与 AI 访问。**
 
-crawlog is a self-hosted, log-native analytics tool focused on two questions that general web analytics tools answer badly:
+[English](README.en.md) | 简体中文
 
-1. **Which AI crawlers and agents visited my site, how often, and what did they read?**
-2. **Which AI apps opened my pages, and where did the visit come from?**
+crawlog 是一个自托管、日志原生的分析工具，专注于两个通用分析工具答不好的问题：
 
-![crawlog dashboard](docs/screenshot.png)
+1. **哪些 AI 爬虫 / Agent 来过、频率如何、抓了哪些页面？**
+2. **哪些 AI 应用打开了我的网页，来自哪里？**
 
-Unlike GoAccess-style tools that only keep aggregates, crawlog keeps every normalized request, so you can drill into a crawler's exact paths, replay a session, and compare day over day. It also refuses to collapse everything into one meaningless "AI traffic" number: training crawlers, user-triggered fetchers, tool-calling agents, in-app browsers, and AI referrals are separate populations with separate confidence levels.
+与 GoAccess 只保留聚合结果不同，crawlog 保留每一条规范化请求，因此可以下钻某个爬虫的具体路径、还原一次访问，并做日/小时趋势对比。它也不会把训练抓取、用户触发抓取、工具调用 Agent、应用内浏览器、AI 引荐混成一个“AI 流量”数字。
 
-## Why another analytics tool?
+## 核心能力
 
-- **Time series, not just totals.** Raw events are retained (90 days by default) and hourly/daily rollups are kept forever.
-- **AI-specific taxonomy.** GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot, Bytespider, WorkBuddy/MCP clients, Doubao's in-app browser, and AI referral sources are different things.
-- **Honest attribution.** A User-Agent match is `claimed`; a published IP range or reverse-DNS match upgrades it to `verified`. When there is no evidence (DeepSeek app, most Android WebViews), the visit goes to `Unknown WebView` instead of being guessed.
-- **Multi-site by design.** One log stream can contain dozens of Hosts; configure site aliases and get per-site reports.
-- **No cgo, no external database.** A single Go binary embeds the dashboard and uses SQLite.
+- **时间序列**：原始事件默认保留 90 天，小时/日聚合永久保留。
+- **AI 分类**：GPTBot、OAI-SearchBot、ChatGPT-User、ClaudeBot、PerplexityBot、Bytespider、WorkBuddy/MCP、豆包应用内浏览器、AI 引荐来源分开统计。
+- **诚实的置信度**：UA 命中是 `claimed`；命中官方 IP 清单或 rDNS 才升级为 `verified`；没有证据（DeepSeek App、多数 Android WebView）进入 `Unknown WebView`，不猜。
+- **多站点**：一份日志里几十个 Host，可按 `sites` 配置归组。
+- **单二进制**：Go + 纯 Go SQLite（无 cgo），Vue 看板嵌入二进制。
 
-## Quick start
+## 快速开始
 
-Requirements: Go 1.26+, pnpm (for the dashboard build).
+需要 Go 1.26+ 与 pnpm。
 
 ```bash
 make build
 
-# Import into the persistent database and write a self-contained report.html
+# 导入持久数据库并生成自包含的 report.html
 ./crawlog scan -config examples/crawlog.yaml \
   -input 'access.*.log' -out report.html
 
-# Or keep a database and run the live dashboard
+# 或保留数据库并启动看板
 ./crawlog import -config examples/crawlog.yaml -input 'access.*.log'
 ./crawlog serve  -config examples/crawlog.yaml
-# open http://127.0.0.1:8080
+# 打开 http://127.0.0.1:8080
 ```
 
-`scan` and `import` are idempotent: a unique dedupe key prevents double counting when files overlap or are re-imported.
+`scan` / `import` 是幂等的：事件去重键保证重复导入、文件重叠不会重复计数。
 
-## What it detects
+![crawlog dashboard](docs/screenshot.png)
 
-| Client kind | Meaning | Examples |
+## 检测口径
+
+| 类型 | 含义 | 例子 |
 |---|---|---|
-| `ai_crawler` | Training / indexing crawler | GPTBot, ClaudeBot, PerplexityBot, Bytespider, GoogleOther |
-| `ai_fetcher` | User-triggered fetch while answering | ChatGPT-User, OAI-SearchBot, Claude-User, Perplexity-User |
-| `ai_agent` | Tool-calling agent / MCP client | WorkBuddy, Cursor, Claude Desktop |
-| `ai_app` | AI app in-app browser | Doubao (UA + XBridge evidence), DeepSeek (evidence only) |
-| `other_inapp` | Other app browser / unattributed WebView | Douyin, WeChat, Unknown WebView |
-| `other_bot` | Search engines and other bots | Googlebot, Bingbot, Baiduspider |
-| `human` | Regular browser traffic | — |
+| `ai_crawler` | 训练 / 索引抓取 | GPTBot、ClaudeBot、PerplexityBot、Bytespider、GoogleOther |
+| `ai_fetcher` | 回答问题时实时取页 | ChatGPT-User、OAI-SearchBot、Claude-User、Perplexity-User |
+| `ai_agent` | 工具调用 / MCP 客户端 | WorkBuddy、Cursor、Claude Desktop |
+| `ai_app` | AI 应用内浏览器 | 豆包（UA + XBridge 双证据）、DeepSeek（仅在有证据时） |
+| `other_inapp` | 其他 App 浏览器 / 未归因 WebView | 抖音、微信、Unknown WebView |
+| `other_bot` | 搜索引擎与其他爬虫 | Googlebot、Bingbot、Baiduspider |
+| `human` | 普通浏览器 | — |
 
-AI referrals are a **separate dimension**, not a client kind. A human clicking a link from `chatgpt.com` is `human` with `referral_source = ChatGPT`; a Doubao in-app visit is `ai_app` with `referral_source = Doubao`.
+**AI 引荐是独立维度**，不是客户端类型：从 `chatgpt.com` 点进来的浏览器是 `human` + `referral_source = ChatGPT`；豆包应用内打开是 `ai_app` + `referral_source = Doubao`。
 
-Confidence:
+置信度：`claimed`（仅 UA）→ `verified`（官方 IP 清单 / rDNS）→ `first_party`（自有信标，规划中）。
 
-- `claimed` — only the User-Agent matched.
-- `verified` — matched a published IP list or a verified reverse-DNS suffix.
-- `first_party` — reserved for first-party signals (JS beacon, planned).
+## 支持的日志
 
-## Supported inputs
+- **Traefik JSON**（本仓库样本格式）。
+- **nginx combined / Apache combined**。
 
-- **Traefik JSON** access logs (the format used by the sample data in this repo).
-- **nginx combined / Apache combined** logs.
+以 `{` 开头按 Traefik JSON 解析，其余按 Combined 解析。导入器按换行与 NUL 字节切分，能容忍被 NUL 填充/截断的轮转文件。
 
-Traefik lines are detected by a leading `{`. Everything else is parsed as Combined Log Format. NUL-padded/corrupted rotated files are tolerated: the importer splits on both newline and NUL bytes and skips malformed fragments.
+## 配置
 
-## Configuration
-
-See [`examples/crawlog.yaml`](examples/crawlog.yaml) for the full file. The important parts:
+完整示例见 [`examples/crawlog.yaml`](examples/crawlog.yaml)：
 
 ```yaml
 data_dir: ./data
@@ -76,7 +74,7 @@ timezone: Asia/Shanghai
 
 retention:
   raw_days: 90
-  noise_days: 7        # health-check rows; daily noise counts stay forever
+  noise_days: 7        # 健康检查原始记录；每日噪音计数永久保留
 
 privacy:
   ip_mode: truncate    # truncate | raw | hash
@@ -90,11 +88,11 @@ self_traffic:
   ips: ["203.0.113.10"]
 
 noise:
-  uas: []              # built-ins already cover Gatus, kube probes, etc.
+  uas: []
   paths: []
 ```
 
-Environment overrides for containers: `CRAWLOG_DATA_DIR`, `CRAWLOG_LISTEN`.
+容器可用环境变量覆盖：`CRAWLOG_DATA_DIR`、`CRAWLOG_LISTEN`。
 
 ## CLI
 
@@ -108,105 +106,77 @@ crawlog rules  update -config crawlog.yaml
 crawlog version
 ```
 
-Inputs may be files, globs, or `-` for stdin. `import` skips unchanged files by size + mtime; use `--force` to re-read. `--update` re-reads logs and upserts existing events, which is how a refreshed IP snapshot upgrades old events to `verified` (the raw log line still has the full address). `reclassify` re-applies rules to stored events without re-reading logs, but it cannot re-verify because the exact IP is already truncated.
+`-input` 支持文件、glob、`-`（stdin）。`--update` 会重新读取日志并 upsert 已存在的事件，用于在刷新 IP 快照后把旧事件升级为 `verified`（原始日志里仍有完整 IP）。`reclassify` 只对已存事件重跑规则，不能重新验证（IP 已截断）。
 
-`scan` writes a **single-file HTML report** with all data embedded (`window.__CRAWLOG_DATA__`). No server, no network calls; open it locally or attach it to an issue.
+### 报告范围
 
-### Reporting scope
+`-input` 决定**导入哪些文件**，不决定**报告包含哪些数据**。`scan` 和 `serve` 始终报告 `data_dir` 里的整个数据库。如果所有输入都未变化，`scan` 会跳过它们并打印现有数据库范围；报告除了 `generated_at` 之外不会变化。
 
-`-input` selects **what to import**, not **what the report covers**. `scan` and `serve` always report the whole database in `data_dir`. If every input is unchanged, `scan` skips them and prints the existing database range; the report is then identical apart from `generated_at`.
+静态 `report.html` 的范围固定，页面上的站点/时间控件会被禁用。需要交互筛选请运行 `crawlog serve`；如果 8080 已被占用，用 `-listen 127.0.0.1:18080`。
 
-A static `report.html` has a fixed scope and its site/range controls are intentionally disabled. Run `crawlog serve` for interactive filtering; if port 8080 is already in use, pass `-listen 127.0.0.1:18080`.
-
-To report a single file in isolation, give it a separate database:
+只想看单个文件时，给它一个独立数据库：
 
 ```yaml
 data_dir: ./data-scan
 verify:
-  snapshot_dir: ./data/ipranges   # reuse the main IP snapshots
+  snapshot_dir: ./data/ipranges   # 复用主库的 IP 快照
 ```
 
 ```bash
 ./crawlog scan -config scan-only.yaml -input access.20261207.log -out report1.html
 ```
 
-Use `--force` to re-read unchanged files, and `--update` to re-verify existing events after `crawlog rules update`.
+需要重读未变化文件时加 `--force`；刷新 `crawlog rules update` 后要重新验证旧事件时加 `--update`。
 
-`serve` exposes:
+## 数据模型
 
-- `GET /api/snapshot?site=&from=&to=&days=30` — everything the dashboard needs.
-- `GET /api/healthz`
+1. `events`：每条规范化请求（时间、站点、路径、状态、截断 IP + 哈希、UA、规范化 Referer、分类快照、噪音/静态资源/Pageview 标记、去重键）。
+2. `sessions`：30 分钟不活动切分；应用会话允许从纯资源请求开始，并用 Referer 路径兜底落地页。
+3. `daily_stats` / `hourly_stats`：看板使用的聚合。
 
-## Data model
+默认保留：原始事件 90 天、噪音 7 天、聚合永久。
 
-Three layers in SQLite:
+## 规则与验证
 
-1. `events` — one row per normalized request: timestamp, site/host/path, method/status/bytes, truncated IP + salted hash, UA, normalized Referer + allowlisted params, client kind, product, confidence, noise/asset/pageview flags, dedupe key.
-2. `sessions` — 30-minute inactivity sessions, rebuilt after import. App sessions can start from an asset-only hit because the landing request may leave the log window; the normalized Referer path is used as a fallback landing page.
-3. `daily_stats` / `hourly_stats` — rollups used by the dashboard; sessions are attached per day/site/kind/vendor/product.
+规则在 [`internal/classify/rules.yaml`](internal/classify/rules.yaml)，编译进二进制；可用 `extra_rules` 加载本地覆盖。`crawlog rules update` 会下载 OpenAI / Anthropic / Perplexity / Kimi 的官方 IP 清单到 `<data_dir>/ipranges/`，之后离线验证；`verify.rdns: true` 会额外做 rDNS。
 
-Retention defaults: raw events 90 days, noise events 7 days, rollups forever. `crawlog prune` applies retention.
-
-## Rules and verification
-
-Rules live in [`internal/classify/rules.yaml`](internal/classify/rules.yaml) and are embedded in the binary. Each rule carries vendor, product, client kind, match conditions (UA regex, Referer regex, Referer parameter, path), optional verification, and a source URL.
-
-Add local rules with:
-
-```yaml
-extra_rules:
-  - ./rules.local.yaml
-```
-
-`crawlog rules update` downloads the official IP-range documents published by OpenAI, Anthropic, Perplexity, and Kimi into `<data_dir>/ipranges/`. Verification is offline after that; `verify.rdns: true` additionally performs reverse-DNS checks during import (network access).
-
-After refreshing snapshots, re-read the logs so existing events can be re-verified:
+刷新快照后，用 `--update` 重读日志，旧事件才能重新验证：
 
 ```bash
 crawlog rules update -config crawlog.yaml
 crawlog import -config crawlog.yaml -input 'access.*.log' --update
 ```
 
-`--update` uses the raw address from the log line, so it can upgrade `claimed` to `verified`. `crawlog reclassify` is for rule-only changes; it cannot re-verify a truncated IP.
+两条刻意排除：
 
-Two deliberate exclusions:
+- **Google-Extended 没有 UA**，只是 robots.txt 控制 token，日志里永远不会出现。
+- **DeepSeek 没有公开稳定的 App UA**；只有 UA 或 Referer 真的有证据时才归因，否则进入 `Unknown WebView`。
 
-- **Google-Extended has no User-Agent.** It is a robots.txt control token only and can never appear in a log.
-- **DeepSeek has no stable public app UA.** A third-party UA database records `DeepSeek Chat/...`, but it is not confirmed by DeepSeek. Such traffic is only attributed when the UA or a Referer signal actually matches; otherwise it becomes `Unknown WebView`.
+## 隐私
 
-## Privacy
+- 默认先验证、后截断：IPv4 `/24`，IPv6 `/48`。
+- 每次安装生成 HMAC 盐，对 IP + UA 做哈希用于会话；可用 `privacy.hash_salt` 固定。
+- Referer 只保留 `scheme://host/path` + 白名单参数（`utm_*`、`gclid`、XBridge 标记），其余 query 丢弃。
+- `ip_mode: raw` 供封禁场景显式开启。
+- 无遥测；只有 `rules update` 或开启 rDNS 时才有出站请求。
 
-- IPs are verified before storage, then truncated by default: IPv4 `/24`, IPv6 `/48`.
-- A per-install HMAC salt hashes IP + UA for sessionisation. The salt is generated on first run (or pinned via `privacy.hash_salt`).
-- Referer is stored as `scheme://host/path` plus an allowlist of parameters (`utm_*`, `gclid`, XBridge markers). Other query parameters are dropped.
-- `ip_mode: raw` is available for blocking workflows, but it is an explicit operator decision.
-- No telemetry, no outbound calls unless you run `rules update` or enable rDNS.
+## 已知限制
 
-## Architecture
+- **UA 可伪造**，`claimed` 不等于证明。
+- **应用内浏览器会丢信号**：iOS Safari View Controller 与 Safari 无法区分；Android WebView 常常不发 Referer。
+- **不是 WAF**：只报告，不拦截。
+- **v0.1 只做文件 / stdin 导入**，HTTP ingest 与 Helm 在 v0.2。
+- 看板默认看最近 30 天；全量报告用 `scan`。
 
-- **Go** single binary; `modernc.org/sqlite` (pure Go, no cgo).
-- **Vue 3 + Vite** dashboard, built into one HTML file and embedded with `go:embed`.
-- **SQLite** with WAL, batched inserts, and full session/rollup rebuilds after import. The current sample volume (~31k events/day; ~10k clean) is three orders of magnitude below where SQLite becomes a problem.
+## 路线图
 
-Design decisions are recorded in [`docs/adr/`](docs/adr) and terminology in [`GLOSSARY.md`](GLOSSARY.md).
+- **v0.2**：HTTP ingest、Helm、Loki/Elasticsearch、robots.txt 合规与频率告警。
+- **v0.3**：可选 first-party JS beacon、Postgres/ClickHouse、多用户。
 
-## Limitations
+## 贡献
 
-- **UA is spoofable.** `claimed` is not proof. Use IP snapshots/rDNS where vendors publish them; CN vendors mostly do not.
-- **In-app browsers strip signals.** iOS Safari View Controller is indistinguishable from Safari; Android WebViews often send no Referer. Absence of evidence is reported as unknown.
-- **Not a WAF.** crawlog reports; it does not block.
-- **v0.1 ingests files/stdin**, not a live stream. HTTP ingest and Helm are v0.2.
-- **Dashboards default to the last 30 days**; use the range selector or `scan` for all-time reports.
+最有价值的贡献是规则：请附官方来源 URL、真实 UA 样本和测试。见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`docs/RULES.md`](docs/RULES.md)。
 
-## Roadmap
+## 许可证
 
-- **v0.2** — HTTP ingest (`POST /ingest`), Helm chart, Loki/Elasticsearch source, robots.txt compliance and frequency alerts.
-- **v0.3** — optional first-party JS beacon, Postgres/ClickHouse backend, multi-user auth.
-
-## Contributing
-
-Rule contributions are the most valuable kind: include a first-party source URL, a real UA sample, and tests. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/RULES.md`](docs/RULES.md).
-
-## License
-
-Apache-2.0. See [`LICENSE`](LICENSE).
+Apache-2.0，见 [`LICENSE`](LICENSE)。
