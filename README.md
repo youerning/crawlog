@@ -29,8 +29,8 @@ crawlog 是一个自托管、日志原生的分析工具，专注于两个通用
 从 [GitHub Releases](https://github.com/youerning/crawlog/releases) 下载对应平台压缩包：
 
 ```bash
-tar -xzf crawlog_0.1.0_darwin_arm64.tar.gz
-cd crawlog_0.1.0_darwin_arm64
+tar -xzf crawlog_0.1.1_darwin_arm64.tar.gz
+cd crawlog_0.1.1_darwin_arm64
 ./crawlog version
 ```
 
@@ -61,7 +61,7 @@ docker run --rm -p 8080:8080 \
   ghcr.io/youerning/crawlog:latest
 ```
 
-镜像标签：`0.1.0`、`0.1`、`v0.1.0`、`latest`。
+镜像标签：`0.1.1`、`0.1`、`v0.1.1`、`latest`。
 
 ## 快速开始
 

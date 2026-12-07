@@ -31,8 +31,8 @@ Unlike GoAccess-style tools that only keep aggregates, crawlog keeps every norma
 Download the archive for your platform from [GitHub Releases](https://github.com/youerning/crawlog/releases):
 
 ```bash
-tar -xzf crawlog_0.1.0_darwin_arm64.tar.gz
-cd crawlog_0.1.0_darwin_arm64
+tar -xzf crawlog_0.1.1_darwin_arm64.tar.gz
+cd crawlog_0.1.1_darwin_arm64
 ./crawlog version
 ```
 
@@ -63,7 +63,7 @@ docker run --rm -p 8080:8080 \
   ghcr.io/youerning/crawlog:latest
 ```
 
-Image tags: `0.1.0`, `0.1`, `v0.1.0`, `latest`.
+Image tags: `0.1.1`, `0.1`, `v0.1.1`, `latest`.
 
 ## Quick start
 
