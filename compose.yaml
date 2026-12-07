@@ -1,0 +1,16 @@
+services:
+  crawlog:
+    build: .
+    image: crawlog:dev
+    ports:
+      - "8080:8080"
+    environment:
+      CRAWLOG_DATA_DIR: /data
+      CRAWLOG_LISTEN: 0.0.0.0:8080
+    volumes:
+      - crawlog-data:/data
+      - ./examples:/config:ro
+    command: ["serve", "-config", "/config/crawlog.yaml"]
+
+volumes:
+  crawlog-data:

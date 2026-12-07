@@ -1,0 +1,394 @@
+version: "2026.12.07"
+
+# Rule precedence is top-to-bottom; first match wins.
+#
+# Notes:
+#   * Google-Extended has no User-Agent and can never appear in a log. It is a
+#     robots.txt control token only, so there is deliberately no rule for it.
+#   * A "claimed" match means only the User-Agent matched. IP verification can
+#     upgrade it to "verified" when a snapshot or rDNS check succeeds.
+#   * Keep sources attached to every rule. The rule file is meant to be
+#     reviewable and contributable.
+
+rules:
+  # ---------------------------------------------------------------- OpenAI
+  - id: openai-gptbot
+    vendor: OpenAI
+    product: GPTBot
+    kind: ai_crawler
+    match:
+      ua_regex: 'GPTBot/'
+    verify:
+      ip_list: openai-gptbot
+    source: https://developers.openai.com/api/docs/bots
+
+  - id: openai-searchbot
+    vendor: OpenAI
+    product: OAI-SearchBot
+    kind: ai_fetcher
+    match:
+      ua_regex: 'OAI-SearchBot/'
+    verify:
+      ip_list: openai-searchbot
+    source: https://developers.openai.com/api/docs/bots
+
+  - id: openai-chatgpt-user
+    vendor: OpenAI
+    product: ChatGPT-User
+    kind: ai_fetcher
+    match:
+      ua_regex: 'ChatGPT-User/'
+    verify:
+      ip_list: openai-chatgpt-user
+    source: https://developers.openai.com/api/docs/bots
+
+  # ------------------------------------------------------------- Anthropic
+  - id: anthropic-claudebot
+    vendor: Anthropic
+    product: ClaudeBot
+    kind: ai_crawler
+    match:
+      ua_regex: 'ClaudeBot/'
+    verify:
+      ip_list: anthropic
+    source: https://support.claude.com/en/articles/8896518
+
+  - id: anthropic-claude-searchbot
+    vendor: Anthropic
+    product: Claude-SearchBot
+    kind: ai_fetcher
+    match:
+      ua_regex: 'Claude-SearchBot/'
+    verify:
+      ip_list: anthropic
+    source: https://support.claude.com/en/articles/8896518
+
+  - id: anthropic-claude-user
+    vendor: Anthropic
+    product: Claude-User
+    kind: ai_fetcher
+    match:
+      ua_regex: 'Claude-User/'
+    verify:
+      ip_list: anthropic
+    source: https://support.claude.com/en/articles/8896518
+
+  # ------------------------------------------------------------ Perplexity
+  - id: perplexity-bot
+    vendor: Perplexity
+    product: PerplexityBot
+    kind: ai_crawler
+    match:
+      ua_regex: 'PerplexityBot/'
+    verify:
+      ip_list: perplexity-bot
+    source: https://docs.perplexity.ai/guides/bots
+
+  - id: perplexity-user
+    vendor: Perplexity
+    product: Perplexity-User
+    kind: ai_fetcher
+    match:
+      ua_regex: 'Perplexity-User/'
+    verify:
+      ip_list: perplexity-user
+    source: https://docs.perplexity.ai/guides/bots
+
+  # ------------------------------------------------------- Other AI vendors
+  - id: bytedance-bytespider
+    vendor: ByteDance
+    product: Bytespider
+    kind: ai_crawler
+    match:
+      ua_regex: 'Bytespider'
+    verify:
+      rdns: bytedance.com
+    source: https://zhanzhang.toutiao.com/docs/intro/26899
+
+  - id: google-googleother
+    vendor: Google
+    product: GoogleOther
+    kind: ai_crawler
+    match:
+      ua_regex: 'GoogleOther'
+    verify:
+      rdns: googlebot.com
+    source: https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers
+
+  - id: meta-externalagent
+    vendor: Meta
+    product: meta-externalagent
+    kind: ai_crawler
+    match:
+      ua_regex: 'meta-externalagent|meta-webindexer'
+    verify:
+      rdns: facebook.com
+    source: https://developers.facebook.com/docs/sharing/webmasters/crawler
+
+  - id: commoncrawl-ccbot
+    vendor: Common Crawl
+    product: CCBot
+    kind: ai_crawler
+    match:
+      ua_regex: 'CCBot/'
+    source: https://commoncrawl.org/ccbot
+
+  - id: alibaba-qwenbot
+    vendor: Alibaba
+    product: QwenBot
+    kind: ai_crawler
+    match:
+      ua_regex: 'QwenBot|Qwen-User|TongyiBot'
+    # No first-party documentation or IP list as of 2026-12. Claimed only.
+    source: https://qwen.ai
+
+  - id: moonshot-kimibot
+    vendor: Moonshot
+    product: KimiBot
+    kind: ai_crawler
+    match:
+      ua_regex: 'KimiBot|Kimi-SearchBot|Kimi-User'
+    verify:
+      ip_list: kimi
+    source: https://www.kimi.ai/policies/kimi-crawlers
+
+  - id: zhipu-chatglm-spider
+    vendor: Zhipu
+    product: ChatGLM-Spider
+    kind: ai_crawler
+    match:
+      ua_regex: 'ChatGLM-Spider'
+    source: https://docs.uaparser.dev/api/submodules/bot-detection/is-ai-crawler.html
+
+  - id: deepseek-bot
+    vendor: DeepSeek
+    product: DeepSeekBot
+    kind: ai_crawler
+    match:
+      ua_regex: 'DeepSeekBot'
+    # Third-party lists only; no first-party documentation as of 2026-12.
+    source: https://www.xseek.io/docs/deepseek-user-agents
+
+  # ------------------------------------------------------------ AI agents
+  - id: tencent-workbuddy
+    vendor: Tencent
+    product: WorkBuddy
+    kind: ai_agent
+    match:
+      ua_regex: 'WorkBuddy/'
+    source: https://workbuddy.tencent.com/
+
+  - id: cursor-agent
+    vendor: Anysphere
+    product: Cursor
+    kind: ai_agent
+    match:
+      ua_regex: 'Cursor/'
+    source: https://cursor.com/
+
+  - id: claude-desktop
+    vendor: Anthropic
+    product: Claude Desktop
+    kind: ai_agent
+    match:
+      ua_regex: 'Claude-Desktop|ClaudeDesktop'
+    source: https://claude.ai/download
+
+  # ------------------------------------------------- AI in-app browsers
+  - id: doubao-app
+    vendor: ByteDance
+    product: Doubao
+    kind: ai_app
+    match:
+      ua_regex: ';doubao|AppName/doubao|BytedanceWebview/[^ ]*doubao'
+    source: https://www.doubao.com/
+
+  - id: doubao-xbridge
+    vendor: ByteDance
+    product: Doubao
+    kind: ai_app
+    match:
+      referer_param: use_xbridge3
+    source: https://www.doubao.com/
+
+  - id: deepseek-app
+    vendor: DeepSeek
+    product: DeepSeek
+    kind: ai_app
+    match:
+      ua_regex: 'DeepSeek[ /]'
+    # Third-party UA record; not confirmed by DeepSeek. Treat as claimed.
+    source: https://udger.com/resources/ua-list/browser-detail?browser=DeepSeek%20App
+
+  - id: tencent-yuanbao-app
+    vendor: Tencent
+    product: Yuanbao
+    kind: ai_app
+    match:
+      ua_regex: 'Yuanbao|AppName/yuanbao'
+    source: https://yuanbao.tencent.com/
+
+  - id: moonshot-kimi-app
+    vendor: Moonshot
+    product: Kimi
+    kind: ai_app
+    match:
+      ua_regex: 'Kimi[ /]|AppName/kimi'
+    source: https://kimi.com/
+
+  - id: alibaba-tongyi-app
+    vendor: Alibaba
+    product: Tongyi
+    kind: ai_app
+    match:
+      ua_regex: 'Tongyi|AppName/tongyi'
+    source: https://tongyi.aliyun.com/
+
+  - id: baidu-wenxin-app
+    vendor: Baidu
+    product: Wenxin
+    kind: ai_app
+    match:
+      ua_regex: 'AppName/wenxin|wenxinapp'
+    source: https://yiyan.baidu.com/
+
+  # ------------------------------------------------- other in-app browsers
+  - id: bytedance-douyin
+    vendor: ByteDance
+    product: Douyin
+    kind: other_inapp
+    match:
+      ua_regex: 'aweme_|AppName/aweme'
+    source: https://www.douyin.com/
+
+  - id: tencent-wechat
+    vendor: Tencent
+    product: WeChat
+    kind: other_inapp
+    match:
+      ua_contains: ['MicroMessenger']
+    source: https://weixin.qq.com/
+
+  - id: baidu-box
+    vendor: Baidu
+    product: Baidu App
+    kind: other_inapp
+    match:
+      ua_contains: ['baiduboxapp']
+    source: https://baidu.com/
+
+  - id: tencent-qq
+    vendor: Tencent
+    product: QQ
+    kind: other_inapp
+    match:
+      ua_regex: '\bQQ/'
+    source: https://im.qq.com/
+
+  - id: weibo-app
+    vendor: Weibo
+    product: Weibo
+    kind: other_inapp
+    match:
+      ua_contains: ['Weibo']
+    source: https://weibo.com/
+
+  - id: alipay-app
+    vendor: Ant Group
+    product: Alipay
+    kind: other_inapp
+    match:
+      ua_contains: ['AlipayClient']
+    source: https://www.alipay.com/
+
+  # Kept last among in-app rules: a generic Android WebView we cannot attribute.
+  - id: unknown-webview
+    vendor: ""
+    product: Unknown WebView
+    kind: other_inapp
+    match:
+      ua_regex: ';\s*wv\)|Android WebView'
+    source: ""
+
+  # ---------------------------------------------------------- search bots
+  - id: google-googlebot
+    vendor: Google
+    product: Googlebot
+    kind: other_bot
+    match:
+      ua_regex: 'Googlebot|Google-InspectionTool|Storebot-Google'
+    verify:
+      rdns: googlebot.com
+    source: https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers
+
+  - id: microsoft-bingbot
+    vendor: Microsoft
+    product: Bingbot
+    kind: other_bot
+    match:
+      ua_regex: 'bingbot|BingPreview|AdIdxBot'
+    verify:
+      rdns: search.msn.com
+    source: https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0
+
+  - id: baidu-baiduspider
+    vendor: Baidu
+    product: Baiduspider
+    kind: other_bot
+    match:
+      ua_regex: 'Baiduspider'
+    verify:
+      rdns: baidu.com
+    source: https://help.baidu.com/question?class=476&id=2996&prod_id=99
+
+  - id: yandex-bot
+    vendor: Yandex
+    product: YandexBot
+    kind: other_bot
+    match:
+      ua_regex: 'YandexBot|YandexImages|YandexMetrika'
+    verify:
+      rdns: yandex.com
+    source: https://yandex.com/support/webmaster/robot-workings/check-yandex-robots.html
+
+  - id: duckduckgo-bot
+    vendor: DuckDuckGo
+    product: DuckDuckBot
+    kind: other_bot
+    match:
+      ua_regex: 'DuckDuckBot/'
+    source: https://duckduckgo.com/duckduckgo-help-pages/results/duckduckbot/
+
+  - id: sogou-spider
+    vendor: Sogou
+    product: Sogou Spider
+    kind: other_bot
+    match:
+      ua_regex: 'Sogou (web|inst|news) spider'
+    source: http://www.sogou.com/docs/help/webmasters.htm
+
+  - id: qihoo-360spider
+    vendor: Qihoo 360
+    product: 360Spider
+    kind: other_bot
+    match:
+      ua_regex: '360Spider|QIHU 360SE'
+    source: https://www.so.com/help/help_3_2.html
+
+  - id: apple-applebot
+    vendor: Apple
+    product: Applebot
+    kind: other_bot
+    match:
+      ua_regex: 'Applebot'
+    verify:
+      rdns: applebot.apple.com
+    source: https://support.apple.com/en-us/HT204683
+
+  - id: censys-inspect
+    vendor: Censys
+    product: CensysInspect
+    kind: other_bot
+    match:
+      ua_regex: 'CensysInspect'
+    source: https://about.censys.io/

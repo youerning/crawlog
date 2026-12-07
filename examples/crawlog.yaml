@@ -1,0 +1,49 @@
+# crawlog example configuration
+#
+# Copy this file next to your binary (or pass -config) and adjust the sites.
+# Everything is optional: without a config, crawlog groups traffic by Host.
+
+data_dir: ./data
+listen: 127.0.0.1:8080
+timezone: Asia/Shanghai
+
+retention:
+  raw_days: 90      # per-request events
+  noise_days: 7     # health-check rows; daily noise counts are kept forever
+
+privacy:
+  # truncate: IPv4 /24, IPv6 /48 (default)
+  # raw:      keep the full address (needed for blocking workflows)
+  # hash:     drop the address, keep the salted hash for sessionisation
+  ip_mode: truncate
+  # hash_salt: "optional-fixed-salt"
+
+verify:
+  # Reverse DNS is opt-in because it makes network calls during import.
+  rdns: false
+  # snapshot_dir defaults to <data_dir>/ipranges
+  # snapshot_dir: ./data/ipranges
+
+sites:
+  - name: yuangouchang
+    timezone: Asia/Shanghai
+    include_subdomains: true
+    domains:
+      - yuangouchang.com
+
+self_traffic:
+  # Add your own office/home egress IPs here to keep them out of the report.
+  # ips: ["203.0.113.10"]
+  # cidrs: ["203.0.113.0/24"]
+  # uas: ["MyUptimeChecker/"]
+  ips: []
+  cidrs: []
+  uas: []
+
+noise:
+  # Built-in defaults already cover Gatus, kube probes, /healthz, /metrics...
+  uas: []
+  paths: []
+
+# extra_rules:
+#   - ./rules.local.yaml

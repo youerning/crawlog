@@ -1,0 +1,9 @@
+.git
+.gitignore
+data
+*.log
+report.html
+web/node_modules
+web/dist
+.DS_Store
+docs/screenshot.png

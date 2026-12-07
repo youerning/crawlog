@@ -1,0 +1,192 @@
+# crawlog
+
+**AI crawler & visitor analytics from access logs.**
+
+crawlog is a self-hosted, log-native analytics tool focused on two questions that general web analytics tools answer badly:
+
+1. **Which AI crawlers and agents visited my site, how often, and what did they read?**
+2. **Which AI apps opened my pages, and where did the visit come from?**
+
+![crawlog dashboard](docs/screenshot.png)
+
+Unlike GoAccess-style tools that only keep aggregates, crawlog keeps every normalized request, so you can drill into a crawler's exact paths, replay a session, and compare day over day. It also refuses to collapse everything into one meaningless "AI traffic" number: training crawlers, user-triggered fetchers, tool-calling agents, in-app browsers, and AI referrals are separate populations with separate confidence levels.
+
+## Why another analytics tool?
+
+- **Time series, not just totals.** Raw events are retained (90 days by default) and hourly/daily rollups are kept forever.
+- **AI-specific taxonomy.** GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot, Bytespider, WorkBuddy/MCP clients, Doubao's in-app browser, and AI referral sources are different things.
+- **Honest attribution.** A User-Agent match is `claimed`; a published IP range or reverse-DNS match upgrades it to `verified`. When there is no evidence (DeepSeek app, most Android WebViews), the visit goes to `Unknown WebView` instead of being guessed.
+- **Multi-site by design.** One log stream can contain dozens of Hosts; configure site aliases and get per-site reports.
+- **No cgo, no external database.** A single Go binary embeds the dashboard and uses SQLite.
+
+## Quick start
+
+Requirements: Go 1.26+, pnpm (for the dashboard build).
+
+```bash
+make build
+
+# One-shot: import logs and write a self-contained report.html
+./crawlog scan -config examples/crawlog.yaml \
+  -input 'access.*.log' -out report.html
+
+# Or keep a database and run the live dashboard
+./crawlog import -config examples/crawlog.yaml -input 'access.*.log'
+./crawlog serve  -config examples/crawlog.yaml
+# open http://127.0.0.1:8080
+```
+
+`scan` and `import` are idempotent: a unique dedupe key prevents double counting when files overlap or are re-imported.
+
+## What it detects
+
+| Client kind | Meaning | Examples |
+|---|---|---|
+| `ai_crawler` | Training / indexing crawler | GPTBot, ClaudeBot, PerplexityBot, Bytespider, GoogleOther |
+| `ai_fetcher` | User-triggered fetch while answering | ChatGPT-User, OAI-SearchBot, Claude-User, Perplexity-User |
+| `ai_agent` | Tool-calling agent / MCP client | WorkBuddy, Cursor, Claude Desktop |
+| `ai_app` | AI app in-app browser | Doubao (verified), DeepSeek (evidence only) |
+| `other_inapp` | Other app browser / unattributed WebView | Douyin, WeChat, Unknown WebView |
+| `other_bot` | Search engines and other bots | Googlebot, Bingbot, Baiduspider |
+| `human` | Regular browser traffic | — |
+
+AI referrals are a **separate dimension**, not a client kind. A human clicking a link from `chatgpt.com` is `human` with `referral_source = ChatGPT`; a Doubao in-app visit is `ai_app` with `referral_source = Doubao`.
+
+Confidence:
+
+- `claimed` — only the User-Agent matched.
+- `verified` — matched a published IP list or a verified reverse-DNS suffix.
+- `first_party` — reserved for first-party signals (JS beacon, planned).
+
+## Supported inputs
+
+- **Traefik JSON** access logs (the format used by the sample data in this repo).
+- **nginx combined / Apache combined** logs.
+
+Traefik lines are detected by a leading `{`. Everything else is parsed as Combined Log Format. NUL-padded/corrupted rotated files are tolerated: the importer splits on both newline and NUL bytes and skips malformed fragments.
+
+## Configuration
+
+See [`examples/crawlog.yaml`](examples/crawlog.yaml) for the full file. The important parts:
+
+```yaml
+data_dir: ./data
+listen: 127.0.0.1:8080
+timezone: Asia/Shanghai
+
+retention:
+  raw_days: 90
+  noise_days: 7        # health-check rows; daily noise counts stay forever
+
+privacy:
+  ip_mode: truncate    # truncate | raw | hash
+
+sites:
+  - name: example
+    domains: [example.com]
+    include_subdomains: true
+
+self_traffic:
+  ips: ["203.0.113.10"]
+
+noise:
+  uas: []              # built-ins already cover Gatus, kube probes, etc.
+  paths: []
+```
+
+Environment overrides for containers: `CRAWLOG_DATA_DIR`, `CRAWLOG_LISTEN`.
+
+## CLI
+
+```text
+crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html
+crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune]
+crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
+crawlog prune  -config crawlog.yaml
+crawlog reclassify -config crawlog.yaml
+crawlog rules  update -config crawlog.yaml
+crawlog version
+```
+
+Inputs may be files, globs, or `-` for stdin. `import` skips unchanged files by size + mtime; use `--force` to re-read. `--update` re-reads logs and upserts existing events, which is how a refreshed IP snapshot upgrades old events to `verified` (the raw log line still has the full address). `reclassify` re-applies rules to stored events without re-reading logs, but it cannot re-verify because the exact IP is already truncated.
+
+`scan` writes a **single-file HTML report** with all data embedded (`window.__CRAWLOG_DATA__`). No server, no network calls; open it locally or attach it to an issue.
+
+`serve` exposes:
+
+- `GET /api/snapshot?site=&from=&to=&days=30` — everything the dashboard needs.
+- `GET /api/healthz`
+
+## Data model
+
+Three layers in SQLite:
+
+1. `events` — one row per normalized request: timestamp, site/host/path, method/status/bytes, truncated IP + salted hash, UA, normalized Referer + allowlisted params, client kind, product, confidence, noise/asset/pageview flags, dedupe key.
+2. `sessions` — 30-minute inactivity sessions, rebuilt after import. App sessions can start from an asset-only hit because the landing request may leave the log window; the normalized Referer path is used as a fallback landing page.
+3. `daily_stats` / `hourly_stats` — rollups used by the dashboard; sessions are attached per day/site/kind/vendor/product.
+
+Retention defaults: raw events 90 days, noise events 7 days, rollups forever. `crawlog prune` applies retention.
+
+## Rules and verification
+
+Rules live in [`internal/classify/rules.yaml`](internal/classify/rules.yaml) and are embedded in the binary. Each rule carries vendor, product, client kind, match conditions (UA regex, Referer regex, Referer parameter, path), optional verification, and a source URL.
+
+Add local rules with:
+
+```yaml
+extra_rules:
+  - ./rules.local.yaml
+```
+
+`crawlog rules update` downloads the official IP-range documents published by OpenAI, Anthropic, Perplexity, and Kimi into `<data_dir>/ipranges/`. Verification is offline after that; `verify.rdns: true` additionally performs reverse-DNS checks during import (network access).
+
+After refreshing snapshots, re-read the logs so existing events can be re-verified:
+
+```bash
+crawlog rules update -config crawlog.yaml
+crawlog import -config crawlog.yaml -input 'access.*.log' --update
+```
+
+`--update` uses the raw address from the log line, so it can upgrade `claimed` to `verified`. `crawlog reclassify` is for rule-only changes; it cannot re-verify a truncated IP.
+
+Two deliberate exclusions:
+
+- **Google-Extended has no User-Agent.** It is a robots.txt control token only and can never appear in a log.
+- **DeepSeek has no stable public app UA.** A third-party UA database records `DeepSeek Chat/...`, but it is not confirmed by DeepSeek. Such traffic is only attributed when the UA or a Referer signal actually matches; otherwise it becomes `Unknown WebView`.
+
+## Privacy
+
+- IPs are verified before storage, then truncated by default: IPv4 `/24`, IPv6 `/48`.
+- A per-install HMAC salt hashes IP + UA for sessionisation. The salt is generated on first run (or pinned via `privacy.hash_salt`).
+- Referer is stored as `scheme://host/path` plus an allowlist of parameters (`utm_*`, `gclid`, XBridge markers). Other query parameters are dropped.
+- `ip_mode: raw` is available for blocking workflows, but it is an explicit operator decision.
+- No telemetry, no outbound calls unless you run `rules update` or enable rDNS.
+
+## Architecture
+
+- **Go** single binary; `modernc.org/sqlite` (pure Go, no cgo).
+- **Vue 3 + Vite** dashboard, built into one HTML file and embedded with `go:embed`.
+- **SQLite** with WAL, batched inserts, and full session/rollup rebuilds after import. The current sample volume (~31k events/day; ~10k clean) is three orders of magnitude below where SQLite becomes a problem.
+
+Design decisions are recorded in [`docs/adr/`](docs/adr) and terminology in [`GLOSSARY.md`](GLOSSARY.md).
+
+## Limitations
+
+- **UA is spoofable.** `claimed` is not proof. Use IP snapshots/rDNS where vendors publish them; CN vendors mostly do not.
+- **In-app browsers strip signals.** iOS Safari View Controller is indistinguishable from Safari; Android WebViews often send no Referer. Absence of evidence is reported as unknown.
+- **Not a WAF.** crawlog reports; it does not block.
+- **v0.1 ingests files/stdin**, not a live stream. HTTP ingest and Helm are v0.2.
+- **Dashboards default to the last 30 days**; use the range selector or `scan` for all-time reports.
+
+## Roadmap
+
+- **v0.2** — HTTP ingest (`POST /ingest`), Helm chart, Loki/Elasticsearch source, robots.txt compliance and frequency alerts.
+- **v0.3** — optional first-party JS beacon, Postgres/ClickHouse backend, multi-user auth.
+
+## Contributing
+
+Rule contributions are the most valuable kind: include a first-party source URL, a real UA sample, and tests. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/RULES.md`](docs/RULES.md).
+
+## License
+
+Apache-2.0. See [`LICENSE`](LICENSE).
