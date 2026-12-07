@@ -12,6 +12,8 @@ builds:
     binary: crawlog
     env:
       - CGO_ENABLED=0
+    flags:
+      - -trimpath
     goos:
       - linux
       - darwin
@@ -19,16 +21,33 @@ builds:
     goarch:
       - amd64
       - arm64
+    mod_timestamp: "{{ .CommitTimestamp }}"
     ldflags:
       - -s -w -X main.version={{.Version}}
 
 archives:
-  - formats: [tar.gz]
+  - id: crawlog
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
     name_template: >-
       {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    wrap_in_directory: true
+    files:
+      - README.md
+      - README.en.md
+      - LICENSE
+      - docs/FORMATS.md
+      - examples/crawlog.yaml
 
 checksum:
   name_template: checksums.txt
+
+release:
+  draft: false
+  prerelease: auto
+  name_template: "crawlog v{{.Version}}"
 
 changelog:
   sort: asc
@@ -36,3 +55,38 @@ changelog:
     exclude:
       - '^docs:'
       - '^chore:'
+      - '^ci:'
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+dockers_v2:
+  - id: crawlog
+    dockerfile: Dockerfile.release
+    ids:
+      - crawlog
+    images:
+      - "ghcr.io/youerning/crawlog"
+      - "{{ .Env.DOCKERHUB_IMAGE }}"
+    tags:
+      - "{{ .Version }}"
+      - "{{ .Major }}.{{ .Minor }}"
+      - "v{{ .Version }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    extra_files:
+      - examples/crawlog.yaml
+    labels:
+      org.opencontainers.image.title: crawlog
+      org.opencontainers.image.description: "AI crawler & visitor analytics from access logs"
+      org.opencontainers.image.source: "https://github.com/youerning/crawlog"
+      org.opencontainers.image.licenses: "Apache-2.0"
+    annotations:
+      org.opencontainers.image.title: crawlog
+      org.opencontainers.image.description: "AI crawler & visitor analytics from access logs"
+      org.opencontainers.image.source: "https://github.com/youerning/crawlog"
+      org.opencontainers.image.licenses: "Apache-2.0"
+    sbom: false
+    disable: "{{ .IsSnapshot }}"

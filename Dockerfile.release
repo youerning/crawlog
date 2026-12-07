@@ -1,0 +1,15 @@
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates tzdata \
+    && adduser -D -u 10001 crawlog \
+    && mkdir -p /data \
+    && chown crawlog:crawlog /data
+COPY crawlog /crawlog
+COPY examples/crawlog.yaml /etc/crawlog/crawlog.yaml
+ENV CRAWLOG_DATA_DIR=/data \
+    CRAWLOG_LISTEN=0.0.0.0:8080
+USER crawlog
+WORKDIR /data
+VOLUME ["/data"]
+EXPOSE 8080
+ENTRYPOINT ["/crawlog"]
+CMD ["serve", "-config", "/etc/crawlog/crawlog.yaml"]

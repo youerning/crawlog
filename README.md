@@ -4,6 +4,9 @@
 
 [English](README.en.md) | 简体中文
 
+[![CI](https://github.com/youerning/crawlog/actions/workflows/ci.yml/badge.svg)](https://github.com/youerning/crawlog/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/youerning/crawlog?display_name=tag&sort=semver)](https://github.com/youerning/crawlog/releases)
+
 crawlog 是一个自托管、日志原生的分析工具，专注于两个通用分析工具答不好的问题：
 
 1. **哪些 AI 爬虫 / Agent 来过、频率如何、抓了哪些页面？**
@@ -18,6 +21,46 @@ crawlog 是一个自托管、日志原生的分析工具，专注于两个通用
 - **诚实的置信度**：UA 命中是 `claimed`；命中官方 IP 清单或 rDNS 才升级为 `verified`；没有证据（DeepSeek App、多数 Android WebView）进入 `Unknown WebView`，不猜。
 - **多站点**：一份日志里几十个 Host，可按 `sites` 配置归组。
 - **单二进制**：Go + 纯 Go SQLite（无 cgo），Vue 看板嵌入二进制。
+
+## 安装
+
+### 二进制
+
+从 [GitHub Releases](https://github.com/youerning/crawlog/releases) 下载对应平台压缩包：
+
+```bash
+tar -xzf crawlog_0.1.0_darwin_arm64.tar.gz
+./crawlog version
+```
+
+Windows 使用 `.zip`，Linux/macOS 使用 `.tar.gz`；每个 release 都附带 `checksums.txt`。
+
+### Docker
+
+镜像发布到 GHCR 和 Docker Hub，支持 `linux/amd64`、`linux/arm64`：
+
+```bash
+# GHCR
+docker run --rm -p 8080:8080 \
+  -v crawlog-data:/data \
+  ghcr.io/youerning/crawlog:latest
+
+# Docker Hub
+docker run --rm -p 8080:8080 \
+  -v crawlog-data:/data \
+  youerning/crawlog:latest
+```
+
+镜像内置 `examples/crawlog.yaml`，数据写入 `/data`。使用自己的配置时：
+
+```bash
+docker run --rm -p 8080:8080 \
+  -v crawlog-data:/data \
+  -v "$PWD/crawlog.yaml:/etc/crawlog/crawlog.yaml:ro" \
+  ghcr.io/youerning/crawlog:latest
+```
+
+镜像标签：`0.1.0`、`0.1`、`v0.1.0`、`latest`。
 
 ## 快速开始
 

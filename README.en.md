@@ -4,6 +4,9 @@
 
 [简体中文](README.md) | English
 
+[![CI](https://github.com/youerning/crawlog/actions/workflows/ci.yml/badge.svg)](https://github.com/youerning/crawlog/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/youerning/crawlog?display_name=tag&sort=semver)](https://github.com/youerning/crawlog/releases)
+
 crawlog is a self-hosted, log-native analytics tool focused on two questions that general web analytics tools answer badly:
 
 1. **Which AI crawlers and agents visited my site, how often, and what did they read?**
@@ -20,6 +23,46 @@ Unlike GoAccess-style tools that only keep aggregates, crawlog keeps every norma
 - **Honest attribution.** A User-Agent match is `claimed`; a published IP range or reverse-DNS match upgrades it to `verified`. When there is no evidence (DeepSeek app, most Android WebViews), the visit goes to `Unknown WebView` instead of being guessed.
 - **Multi-site by design.** One log stream can contain dozens of Hosts; configure site aliases and get per-site reports.
 - **No cgo, no external database.** A single Go binary embeds the dashboard and uses SQLite.
+
+## Install
+
+### Binary
+
+Download the archive for your platform from [GitHub Releases](https://github.com/youerning/crawlog/releases):
+
+```bash
+tar -xzf crawlog_0.1.0_darwin_arm64.tar.gz
+./crawlog version
+```
+
+Windows uses `.zip`; Linux/macOS use `.tar.gz`; every release includes `checksums.txt`.
+
+### Docker
+
+Images are published to GHCR and Docker Hub for `linux/amd64` and `linux/arm64`:
+
+```bash
+# GHCR
+docker run --rm -p 8080:8080 \
+  -v crawlog-data:/data \
+  ghcr.io/youerning/crawlog:latest
+
+# Docker Hub
+docker run --rm -p 8080:8080 \
+  -v crawlog-data:/data \
+  youerning/crawlog:latest
+```
+
+The image includes `examples/crawlog.yaml`; data is written to `/data`. To use your own config:
+
+```bash
+docker run --rm -p 8080:8080 \
+  -v crawlog-data:/data \
+  -v "$PWD/crawlog.yaml:/etc/crawlog/crawlog.yaml:ro" \
+  ghcr.io/youerning/crawlog:latest
+```
+
+Image tags: `0.1.0`, `0.1`, `v0.1.0`, `latest`.
 
 ## Quick start
 
