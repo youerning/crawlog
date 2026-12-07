@@ -26,7 +26,7 @@ crawlog 是一个自托管、日志原生的分析工具，专注于两个通用
 ```bash
 make build
 
-# 一次性导入并生成自包含的 report.html
+# 导入持久数据库并生成自包含的 report.html
 ./crawlog scan -config examples/crawlog.yaml \
   -input 'access.*.log' -out report.html
 
@@ -36,15 +36,7 @@ make build
 # 打开 http://127.0.0.1:8080
 ```
 
-`scan` 默认使用一次性临时数据库，因此报告只包含本次 `-input` 指定的文件。`import` 写入配置里的持久数据库，按去重键幂等，重复导入不会重复计数。
-
-如果想对已有数据库生成全量报告，显式传入 `-db`：
-
-```bash
-./crawlog scan -db data/crawlog.db -config examples/crawlog.yaml -out report.html
-```
-
-这种模式下报告覆盖数据库里的全部数据，未变化的输入文件可能被跳过；需要重读时加 `--force` 或 `--update`。
+`scan` / `import` 是幂等的：事件去重键保证重复导入、文件重叠不会重复计数。
 
 ![crawlog dashboard](docs/screenshot.png)
 
@@ -105,7 +97,7 @@ noise:
 ## CLI
 
 ```text
-crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html [-db path]
+crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html
 crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune]
 crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
 crawlog prune  -config crawlog.yaml
@@ -114,9 +106,25 @@ crawlog rules  update -config crawlog.yaml
 crawlog version
 ```
 
-`scan` 生成**单文件 HTML 报告**，数据内嵌（`window.__CRAWLOG_DATA__`）。默认使用临时数据库，报告只覆盖本次输入；`-db path` 可改为复用持久数据库，此时报告覆盖该库全部数据。
-
 `-input` 支持文件、glob、`-`（stdin）。`--update` 会重新读取日志并 upsert 已存在的事件，用于在刷新 IP 快照后把旧事件升级为 `verified`（原始日志里仍有完整 IP）。`reclassify` 只对已存事件重跑规则，不能重新验证（IP 已截断）。
+
+### 报告范围
+
+`-input` 决定**导入哪些文件**，不决定**报告包含哪些数据**。`scan` 和 `serve` 始终报告 `data_dir` 里的整个数据库。如果所有输入都未变化，`scan` 会跳过它们并打印现有数据库范围；报告除了 `generated_at` 之外不会变化。
+
+只想看单个文件时，给它一个独立数据库：
+
+```yaml
+data_dir: ./data-scan
+verify:
+  snapshot_dir: ./data/ipranges   # 复用主库的 IP 快照
+```
+
+```bash
+./crawlog scan -config scan-only.yaml -input access.20261207.log -out report1.html
+```
+
+需要重读未变化文件时加 `--force`；刷新 `crawlog rules update` 后要重新验证旧事件时加 `--update`。
 
 ## 数据模型
 

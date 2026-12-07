@@ -1,6 +1,6 @@
 *.log
 data/
-crawlog
+/crawlog
 report*.html
 web/node_modules/
 .DS_Store

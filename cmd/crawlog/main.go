@@ -1,0 +1,349 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/crawlog/crawlog/internal/classify"
+	"github.com/crawlog/crawlog/internal/config"
+	"github.com/crawlog/crawlog/internal/importer"
+	"github.com/crawlog/crawlog/internal/pipeline"
+	"github.com/crawlog/crawlog/internal/reclassify"
+	"github.com/crawlog/crawlog/internal/report"
+	"github.com/crawlog/crawlog/internal/server"
+	"github.com/crawlog/crawlog/internal/store"
+	"github.com/crawlog/crawlog/internal/verify"
+)
+
+var version = "0.1.0-dev"
+
+func main() {
+	log.SetFlags(log.LstdFlags)
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	switch os.Args[1] {
+	case "scan":
+		cmdScan(os.Args[2:])
+	case "import":
+		cmdImport(os.Args[2:])
+	case "serve":
+		cmdServe(os.Args[2:])
+	case "prune":
+		cmdPrune(os.Args[2:])
+	case "reclassify":
+		cmdReclassify(os.Args[2:])
+	case "rules":
+		cmdRules(os.Args[2:])
+	case "version", "-v", "--version":
+		fmt.Println("crawlog", version)
+	default:
+		usage()
+		os.Exit(2)
+	}
+}
+
+func usage() {
+	fmt.Fprintf(os.Stderr, `crawlog %s — AI crawler & visitor analytics from access logs
+
+Usage:
+  crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html
+  crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune]
+  crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
+  crawlog prune  -config crawlog.yaml
+  crawlog reclassify -config crawlog.yaml
+  crawlog rules  update -config crawlog.yaml
+  crawlog version
+
+Inputs may be files, globs, or "-" for stdin.
+`, version)
+}
+
+type multiFlag []string
+
+func (m *multiFlag) String() string { return strings.Join(*m, ",") }
+func (m *multiFlag) Set(v string) error {
+	*m = append(*m, v)
+	return nil
+}
+
+func loadAll(cfgPath string) (*config.Config, *store.Store, *classify.RuleSet, *pipeline.Enricher, error) {
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	st, err := store.Open(cfg.DBPath())
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	salt := cfg.Privacy.HashSalt
+	if salt == "" {
+		salt, err = st.Salt()
+		if err != nil {
+			st.Close()
+			return nil, nil, nil, nil, err
+		}
+	}
+	rules, err := classify.Load(cfg.ExtraRules...)
+	if err != nil {
+		st.Close()
+		return nil, nil, nil, nil, err
+	}
+	if err := st.SetMeta("rules_version", rules.Version); err != nil {
+		st.Close()
+		return nil, nil, nil, nil, err
+	}
+	en := pipeline.New(cfg, rules, salt)
+	return cfg, st, rules, en, nil
+}
+
+func formatDBRange(min, max string, events int64, dbPath string) string {
+	if events == 0 || min == "" {
+		return fmt.Sprintf("no events · %s", dbPath)
+	}
+	return fmt.Sprintf("%s → %s · %d events · %s", min, max, events, dbPath)
+}
+
+func cmdImport(args []string) {
+	fs := flag.NewFlagSet("import", flag.ExitOnError)
+	cfgPath := fs.String("config", "crawlog.yaml", "config file")
+	var inputs multiFlag
+	fs.Var(&inputs, "input", "log file, glob, or - for stdin (repeatable)")
+	site := fs.String("site", "", "site name for formats without a Host field (nginx)")
+	force := fs.Bool("force", false, "re-import unchanged files")
+	update := fs.Bool("update", false, "update existing events (refresh classification/verification)")
+	prune := fs.Bool("prune", false, "apply retention after import")
+	verbose := fs.Bool("verbose", false, "verbose output")
+	fs.Parse(args)
+	if len(inputs) == 0 {
+		inputs = fs.Args()
+	}
+	if len(inputs) == 0 {
+		fmt.Fprintln(os.Stderr, "crawlog: at least one -input is required")
+		os.Exit(2)
+	}
+
+	cfg, st, rules, en, err := loadAll(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer st.Close()
+
+	paths, err := importer.Expand(inputs)
+	if err != nil {
+		log.Fatal(err)
+	}
+	start := time.Now()
+	stats, err := importer.Run(st, en, paths, *site, *force, *update, *verbose)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := st.RebuildSessions(); err != nil {
+		log.Fatal(err)
+	}
+	if err := st.RebuildRollups(); err != nil {
+		log.Fatal(err)
+	}
+	if *prune {
+		n, err := st.Prune(cfg.Retention.RawDays, cfg.Retention.NoiseDays)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("pruned %d rows\n", n)
+	}
+
+	skippedFiles := len(paths) - stats.Files
+	verb := "inserted"
+	if *update {
+		verb = "upserted"
+	}
+	switch {
+	case stats.Files == 0:
+		fmt.Printf("imported 0 files: all inputs unchanged (size + mtime)\n")
+	case *update:
+		fmt.Printf("imported %d files: %d lines, %d bad, %d %s (rules %s, %.1fs)\n",
+			stats.Files, stats.Lines, stats.BadLines, stats.Inserted, verb, rules.Version, time.Since(start).Seconds())
+	default:
+		fmt.Printf("imported %d files: %d lines, %d bad, %d %s, %d duplicates (rules %s, %.1fs)\n",
+			stats.Files, stats.Lines, stats.BadLines, stats.Inserted, verb, stats.Skipped, rules.Version, time.Since(start).Seconds())
+	}
+	if skippedFiles > 0 && stats.Files > 0 {
+		fmt.Printf("%d input file(s) were unchanged and skipped; use --force or --update to re-read them.\n", skippedFiles)
+	}
+
+	if db, err := st.DBStats(); err == nil {
+		fmt.Printf("database: %s\n", formatDBRange(db.MinDay, db.MaxDay, db.Events, cfg.DBPath()))
+	}
+	if stats.Files == 0 || (!*update && stats.Inserted == 0) {
+		fmt.Println("hint: the database was not changed; use a separate data_dir in the config for an isolated report.")
+	}
+}
+
+func cmdScan(args []string) {
+	fs := flag.NewFlagSet("scan", flag.ExitOnError)
+	cfgPath := fs.String("config", "crawlog.yaml", "config file")
+	var inputs multiFlag
+	fs.Var(&inputs, "input", "log file, glob, or - for stdin (repeatable)")
+	out := fs.String("out", "report.html", "output HTML report")
+	site := fs.String("site", "", "site name for formats without a Host field")
+	days := fs.Int("days", 0, "days to include (0 = all)")
+	force := fs.Bool("force", false, "re-read unchanged files")
+	update := fs.Bool("update", false, "update existing events (refresh classification/verification)")
+	verbose := fs.Bool("verbose", false, "verbose output")
+	fs.Parse(args)
+	if len(inputs) == 0 {
+		inputs = fs.Args()
+	}
+	if len(inputs) == 0 {
+		fmt.Fprintln(os.Stderr, "crawlog: at least one -input is required")
+		os.Exit(2)
+	}
+
+	cfg, st, rules, en, err := loadAll(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer st.Close()
+
+	paths, err := importer.Expand(inputs)
+	if err != nil {
+		log.Fatal(err)
+	}
+	stats, err := importer.Run(st, en, paths, *site, *force, *update, *verbose)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := st.RebuildSessions(); err != nil {
+		log.Fatal(err)
+	}
+	if err := st.RebuildRollups(); err != nil {
+		log.Fatal(err)
+	}
+	snap, err := st.Snapshot(store.Filter{Days: *days})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := report.Render(snap, *out); err != nil {
+		log.Fatal(err)
+	}
+
+	skippedFiles := len(paths) - stats.Files
+	verb := "inserted"
+	if *update {
+		verb = "upserted"
+	}
+	switch {
+	case stats.Files == 0:
+		fmt.Printf("scanned 0 files: all inputs unchanged (size + mtime)\n")
+	case *update:
+		fmt.Printf("scanned %d files: %d lines, %d bad, %d %s (rules %s)\n",
+			stats.Files, stats.Lines, stats.BadLines, stats.Inserted, verb, rules.Version)
+	case stats.Inserted == 0:
+		fmt.Printf("scanned %d files: %d lines, %d bad, 0 new events, %d duplicates (rules %s)\n",
+			stats.Files, stats.Lines, stats.BadLines, stats.Skipped, rules.Version)
+	default:
+		fmt.Printf("scanned %d files: %d lines, %d bad, %d %s, %d duplicates (rules %s)\n",
+			stats.Files, stats.Lines, stats.BadLines, stats.Inserted, verb, stats.Skipped, rules.Version)
+	}
+	if skippedFiles > 0 && stats.Files > 0 {
+		fmt.Printf("%d input file(s) were unchanged and skipped; use --force to re-read them.\n", skippedFiles)
+	}
+
+	dbRange := formatDBRange(snap.Meta.MinDay, snap.Meta.MaxDay, snap.Meta.TotalEvents, cfg.DBPath())
+	fmt.Printf("database: %s\n", dbRange)
+	if stats.Files == 0 || (!*update && stats.Inserted == 0) {
+		fmt.Println("hint: use --force to re-read the files, or set a separate data_dir in the config for an isolated report.")
+	}
+	fmt.Printf("report: %s\n", *out)
+}
+
+func cmdServe(args []string) {
+	fs := flag.NewFlagSet("serve", flag.ExitOnError)
+	cfgPath := fs.String("config", "crawlog.yaml", "config file")
+	listen := fs.String("listen", "", "listen address (default from config)")
+	fs.Parse(args)
+
+	cfg, st, _, _, err := loadAll(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer st.Close()
+	addr := *listen
+	if addr == "" {
+		addr = cfg.Listen
+	}
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           server.New(st, cfg).Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	fmt.Printf("crawlog %s listening on http://%s\n", version, addr)
+	log.Fatal(srv.ListenAndServe())
+}
+
+func cmdPrune(args []string) {
+	fs := flag.NewFlagSet("prune", flag.ExitOnError)
+	cfgPath := fs.String("config", "crawlog.yaml", "config file")
+	fs.Parse(args)
+	cfg, st, _, _, err := loadAll(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer st.Close()
+	n, err := st.Prune(cfg.Retention.RawDays, cfg.Retention.NoiseDays)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("pruned %d rows (raw=%dd, noise=%dd)\n", n, cfg.Retention.RawDays, cfg.Retention.NoiseDays)
+}
+
+func cmdReclassify(args []string) {
+	fs := flag.NewFlagSet("reclassify", flag.ExitOnError)
+	cfgPath := fs.String("config", "crawlog.yaml", "config file")
+	fs.Parse(args)
+	cfg, st, rules, _, err := loadAll(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer st.Close()
+	noise := classify.NewNoiseMatcher(cfg.Noise.UAs, cfg.Noise.Paths)
+	n, err := reclassify.Run(st, rules, noise)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := st.RebuildSessions(); err != nil {
+		log.Fatal(err)
+	}
+	if err := st.RebuildRollups(); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("reclassified %d events with rules %s\n", n, rules.Version)
+}
+
+func cmdRules(args []string) {
+	if len(args) == 0 || args[0] != "update" {
+		fmt.Fprintln(os.Stderr, "usage: crawlog rules update -config crawlog.yaml")
+		os.Exit(2)
+	}
+	fs := flag.NewFlagSet("rules update", flag.ExitOnError)
+	cfgPath := fs.String("config", "crawlog.yaml", "config file")
+	fs.Parse(args[1:])
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("fetching IP range snapshots into %s\n", cfg.Verify.SnapshotDir)
+	if err := verify.Update(cfg.Verify.SnapshotDir, func(format string, a ...any) {
+		fmt.Printf(format, a...)
+	}); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("done. run 'crawlog import -input ... --update' to re-verify existing events;")
+	fmt.Println("use 'crawlog reclassify' to apply rule changes to stored events.")
+}

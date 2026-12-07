@@ -170,6 +170,21 @@ type FileState struct {
 	MTime time.Time
 }
 
+type DBStats struct {
+	MinDay string
+	MaxDay string
+	Events int64
+}
+
+// DBStats returns the stored event range, used to explain what a report
+// actually covers when every input file was skipped as unchanged.
+func (s *Store) DBStats() (DBStats, error) {
+	var st DBStats
+	err := s.db.QueryRow(`SELECT COALESCE(MIN(day),''), COALESCE(MAX(day),''), COUNT(*) FROM events`).
+		Scan(&st.MinDay, &st.MaxDay, &st.Events)
+	return st, err
+}
+
 func (s *Store) FileState(path string) (FileState, bool, error) {
 	var size int64
 	var mtime string

@@ -26,7 +26,7 @@ Requirements: Go 1.26+, pnpm (for the dashboard build).
 ```bash
 make build
 
-# One-shot: import logs and write a self-contained report.html
+# Import into the persistent database and write a self-contained report.html
 ./crawlog scan -config examples/crawlog.yaml \
   -input 'access.*.log' -out report.html
 
@@ -36,15 +36,7 @@ make build
 # open http://127.0.0.1:8080
 ```
 
-`scan` creates a throwaway SQLite database for the run, so the report covers exactly the files passed to that command. `import` writes to the persistent database from the config; re-importing is idempotent thanks to a unique dedupe key.
-
-To build an all-time report from an existing database instead, pass it explicitly:
-
-```bash
-./crawlog scan -db data/crawlog.db -config examples/crawlog.yaml -out report.html
-```
-
-In that mode the report covers everything in the database, and unchanged inputs may be skipped unless you add `--force` or `--update`.
+`scan` and `import` are idempotent: a unique dedupe key prevents double counting when files overlap or are re-imported.
 
 ## What it detects
 
@@ -107,7 +99,7 @@ Environment overrides for containers: `CRAWLOG_DATA_DIR`, `CRAWLOG_LISTEN`.
 ## CLI
 
 ```text
-crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html [-db path]
+crawlog scan   -config crawlog.yaml -input 'access.*.log' -out report.html
 crawlog import -config crawlog.yaml -input 'access.*.log' [--update] [--prune]
 crawlog serve  -config crawlog.yaml [-listen 127.0.0.1:8080]
 crawlog prune  -config crawlog.yaml
@@ -118,7 +110,25 @@ crawlog version
 
 Inputs may be files, globs, or `-` for stdin. `import` skips unchanged files by size + mtime; use `--force` to re-read. `--update` re-reads logs and upserts existing events, which is how a refreshed IP snapshot upgrades old events to `verified` (the raw log line still has the full address). `reclassify` re-applies rules to stored events without re-reading logs, but it cannot re-verify because the exact IP is already truncated.
 
-`scan` writes a **single-file HTML report** with all data embedded (`window.__CRAWLOG_DATA__`). It uses a throwaway database by default, so the report covers only the inputs for that run. `-db path` reuses a persistent database instead; then the report covers all data in it.
+`scan` writes a **single-file HTML report** with all data embedded (`window.__CRAWLOG_DATA__`). No server, no network calls; open it locally or attach it to an issue.
+
+### Reporting scope
+
+`-input` selects **what to import**, not **what the report covers**. `scan` and `serve` always report the whole database in `data_dir`. If every input is unchanged, `scan` skips them and prints the existing database range; the report is then identical apart from `generated_at`.
+
+To report a single file in isolation, give it a separate database:
+
+```yaml
+data_dir: ./data-scan
+verify:
+  snapshot_dir: ./data/ipranges   # reuse the main IP snapshots
+```
+
+```bash
+./crawlog scan -config scan-only.yaml -input access.20261207.log -out report1.html
+```
+
+Use `--force` to re-read unchanged files, and `--update` to re-verify existing events after `crawlog rules update`.
 
 `serve` exposes:
 
