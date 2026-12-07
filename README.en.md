@@ -32,6 +32,7 @@ Download the archive for your platform from [GitHub Releases](https://github.com
 
 ```bash
 tar -xzf crawlog_0.1.0_darwin_arm64.tar.gz
+cd crawlog_0.1.0_darwin_arm64
 ./crawlog version
 ```
 

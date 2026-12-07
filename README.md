@@ -30,6 +30,7 @@ crawlog 是一个自托管、日志原生的分析工具，专注于两个通用
 
 ```bash
 tar -xzf crawlog_0.1.0_darwin_arm64.tar.gz
+cd crawlog_0.1.0_darwin_arm64
 ./crawlog version
 ```
 
