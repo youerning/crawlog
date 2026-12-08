@@ -22,7 +22,7 @@ import (
 	"github.com/youerning/crawlog/internal/verify"
 )
 
-var version = "0.1.1"
+var version = "0.1.2"
 
 func main() {
 	log.SetFlags(log.LstdFlags)

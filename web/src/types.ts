@@ -73,6 +73,11 @@ export interface SourceStat {
   sessions: number
 }
 
+export interface TrendSeries {
+  label: string
+  data: number[]
+}
+
 export interface Overview {
   totals: Totals
   trend: DayPoint[]
@@ -85,6 +90,7 @@ export interface Crawlers {
   products: ProductStat[]
   top_paths: PathStat[]
   timeline: DayPoint[]
+  product_timeline: TrendSeries[]
   verified: number
   claimed: number
 }
@@ -101,6 +107,7 @@ export interface Referrals {
   sources: SourceStat[]
   landing: PathStat[]
   ai_only: SourceStat[]
+  timeline: DayPoint[]
 }
 
 export interface StatusStat {

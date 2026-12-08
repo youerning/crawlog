@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import LineChart from '../components/LineChart.vue'
 import StatCard from '../components/StatCard.vue'
 import { fmt, state } from '../store'
 
 const snap = computed(() => state.snapshot)
 const r = computed(() => snap.value!.referrals)
 const aiHits = computed(() => r.value.ai_only.reduce((n, x) => n + x.hits, 0))
+const labels = computed(() => r.value.timeline.map((d) => d.day.slice(5)))
+const trendSeries = computed(() => [
+  { label: 'AI 引荐', data: r.value.timeline.map((d) => d.ai_hits), color: '#db2777', fill: true },
+])
 </script>
 
 <template>
@@ -15,6 +20,11 @@ const aiHits = computed(() => r.value.ai_only.reduce((n, x) => n + x.hits, 0))
       <StatCard label="AI 引荐请求" :value="fmt(aiHits)" accent sub="Referer host 或 utm_source" />
       <StatCard label="AI 来源数" :value="String(r.ai_only.length)" sub="ChatGPT / Perplexity / 豆包…" />
       <StatCard label="引荐落地页" :value="String(r.landing.length)" sub="被 AI 点击打开的页面" />
+    </div>
+
+    <div class="card mt-16">
+      <div class="card-head"><h2 class="card-title">AI 引荐趋势</h2><span class="card-note">referral_kind = ai</span></div>
+      <LineChart :labels="labels" :series="trendSeries" />
     </div>
 
     <div class="grid cols-2 mt-16">

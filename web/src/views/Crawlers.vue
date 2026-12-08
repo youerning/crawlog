@@ -9,6 +9,14 @@ const c = computed(() => snap.value!.crawlers)
 const labels = computed(() => c.value.timeline.map((d) => d.day.slice(5)))
 const total = computed(() => c.value.verified + c.value.claimed)
 const verifiedPct = computed(() => (total.value ? (c.value.verified / total.value) * 100 : 0))
+const palette = ['#7c3aed', '#2563eb', '#0d9488', '#db2777', '#f59e0b', '#0891b2', '#65a30d', '#dc2626']
+const productSeries = computed(() =>
+  c.value.product_timeline.map((p, i) => ({
+    label: p.label,
+    data: p.data,
+    color: p.label === '其他' ? '#94a3b8' : palette[i % palette.length],
+  })),
+)
 </script>
 
 <template>
@@ -22,11 +30,8 @@ const verifiedPct = computed(() => (total.value ? (c.value.verified / total.valu
     </div>
 
     <div class="card mt-16">
-      <div class="card-head"><h2 class="card-title">抓取趋势</h2><span class="card-note">训练/索引 + 用户触发</span></div>
-      <LineChart
-        :labels="labels"
-        :series="[{ label: 'AI 抓取请求', data: c.timeline.map((d) => d.ai_hits), color: '#7c3aed', fill: true }]"
-      />
+      <div class="card-head"><h2 class="card-title">抓取趋势</h2><span class="card-note">按产品拆分（Top 8 + 其他）</span></div>
+      <LineChart :labels="labels" :series="productSeries" />
     </div>
 
     <div class="grid cols-2 mt-16">

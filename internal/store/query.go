@@ -101,12 +101,20 @@ type SourceStat struct {
 	Sessions  int64  `json:"sessions"`
 }
 
+// TrendSeries is one line in a multi-series trend chart. Data is aligned with
+// the snapshot's day range and includes zero-filled days.
+type TrendSeries struct {
+	Label string  `json:"label"`
+	Data  []int64 `json:"data"`
+}
+
 type Crawlers struct {
-	Products []ProductStat `json:"products"`
-	TopPaths []PathStat    `json:"top_paths"`
-	Timeline []DayPoint    `json:"timeline"`
-	Verified int64         `json:"verified"`
-	Claimed  int64         `json:"claimed"`
+	Products        []ProductStat `json:"products"`
+	TopPaths        []PathStat    `json:"top_paths"`
+	Timeline        []DayPoint    `json:"timeline"`
+	ProductTimeline []TrendSeries `json:"product_timeline"`
+	Verified        int64         `json:"verified"`
+	Claimed         int64         `json:"claimed"`
 }
 
 type Apps struct {
@@ -118,9 +126,10 @@ type Apps struct {
 }
 
 type Referrals struct {
-	Sources []SourceStat `json:"sources"`
-	Landing []PathStat   `json:"landing"`
-	AIOnly  []SourceStat `json:"ai_only"`
+	Sources  []SourceStat `json:"sources"`
+	Landing  []PathStat   `json:"landing"`
+	AIOnly   []SourceStat `json:"ai_only"`
+	Timeline []DayPoint   `json:"timeline"`
 }
 
 type Content struct {
@@ -250,6 +259,9 @@ func (s *Snapshot) normalize() {
 	if s.Crawlers.Timeline == nil {
 		s.Crawlers.Timeline = []DayPoint{}
 	}
+	if s.Crawlers.ProductTimeline == nil {
+		s.Crawlers.ProductTimeline = []TrendSeries{}
+	}
 	if s.Apps.Products == nil {
 		s.Apps.Products = []ProductStat{}
 	}
@@ -267,6 +279,9 @@ func (s *Snapshot) normalize() {
 	}
 	if s.Referrals.AIOnly == nil {
 		s.Referrals.AIOnly = []SourceStat{}
+	}
+	if s.Referrals.Timeline == nil {
+		s.Referrals.Timeline = []DayPoint{}
 	}
 	if s.Content.TopPaths == nil {
 		s.Content.TopPaths = []PathStat{}
@@ -420,7 +435,82 @@ func (s *Store) fillCrawlers(snap *Snapshot, where string, args []any) error {
 	}
 	rows.Close()
 	snap.Crawlers.Timeline = fillDays(snap.from, snap.to, byDay)
+	productTimeline, err := s.crawlerProductTimeline(snap, clean, cargs)
+	if err != nil {
+		return err
+	}
+	snap.Crawlers.ProductTimeline = productTimeline
 	return nil
+}
+
+// crawlerProductTimeline builds one trend line per top product so the crawler
+// page can show how individual products move over time, instead of a single
+// aggregate. Products outside the top 8 are folded into "其他" to keep the
+// legend readable while preserving the total.
+func (s *Store) crawlerProductTimeline(snap *Snapshot, clean string, args []any) ([]TrendSeries, error) {
+	days := snap.Crawlers.Timeline
+	dayIdx := make(map[string]int, len(days))
+	for i, d := range days {
+		dayIdx[d.Day] = i
+	}
+
+	type productKey struct{ kind, vendor, product string }
+	const maxSeries = 8
+	products := snap.Crawlers.Products
+	if len(products) > maxSeries {
+		products = products[:maxSeries]
+	}
+	selected := make(map[productKey]int, len(products))
+	series := make([]TrendSeries, 0, len(products)+1)
+	for _, p := range products {
+		label := p.Product
+		switch {
+		case p.Vendor != "" && p.Product != "":
+			label = p.Vendor + " · " + p.Product
+		case label == "":
+			label = p.Vendor
+		}
+		if label == "" {
+			label = "Unknown"
+		}
+		selected[productKey{p.Kind, p.Vendor, p.Product}] = len(series)
+		series = append(series, TrendSeries{Label: label, Data: make([]int64, len(days))})
+	}
+
+	rows, err := s.db.Query(`SELECT client_kind, vendor, product, day, SUM(hits)
+		FROM daily_stats WHERE `+clean+
+		` AND client_kind IN ('ai_crawler','ai_fetcher')
+		GROUP BY client_kind, vendor, product, day`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	other := make([]int64, len(days))
+	hasOther := false
+	for rows.Next() {
+		var kind, vendor, product, day string
+		var hits int64
+		if err := rows.Scan(&kind, &vendor, &product, &day, &hits); err != nil {
+			return nil, err
+		}
+		i, ok := dayIdx[day]
+		if !ok {
+			continue
+		}
+		if si, ok := selected[productKey{kind, vendor, product}]; ok {
+			series[si].Data[i] += hits
+		} else {
+			other[i] += hits
+			hasOther = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if hasOther {
+		series = append(series, TrendSeries{Label: "其他", Data: other})
+	}
+	return series, nil
 }
 
 func (s *Store) fillApps(snap *Snapshot, where string, args []any) error {
@@ -471,6 +561,22 @@ func (s *Store) fillReferrals(snap *Snapshot, where string, args []any) error {
 		return err
 	}
 	snap.Referrals.Landing = paths
+	byDay := map[string]DayPoint{}
+	rows, err := s.db.Query(`SELECT day, COUNT(*), SUM(is_pageview) FROM events WHERE `+clean+
+		` AND referral_kind='ai' GROUP BY day ORDER BY day`, cargs...)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var d DayPoint
+		if err := rows.Scan(&d.Day, &d.AIHits, &d.Pageviews); err != nil {
+			rows.Close()
+			return err
+		}
+		byDay[d.Day] = d
+	}
+	rows.Close()
+	snap.Referrals.Timeline = fillDays(snap.from, snap.to, byDay)
 	return nil
 }
 
